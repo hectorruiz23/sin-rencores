@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { AVATARES } from '../avatares'
-import { Avatar } from './Avatar'
+import {
+  ASPECTOS_AVATAR,
+  Avatar,
+  anteriorAspecto,
+  normalizarAspecto,
+  siguienteAspecto,
+} from './Avatar'
 import { useState } from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -364,4 +370,153 @@ it('ilustra cada animal con un recurso local distinto y conserva la inicial de r
   const imagenes = Array.from(container.querySelectorAll('img'))
   expect(new Set(imagenes.map(img => img.src)).size).toBe(AVATARES.length)
   expect(container.lastElementChild?.textContent).toBe('I')
+})
+
+describe('Avatar: aspectos y reacciones', () => {
+  it('aplica los cinco aspectos progresivos a las 16 siluetas sin cifras ni medidores', () => {
+    expect(ASPECTOS_AVATAR).toEqual([
+      'feliz',
+      'tirita',
+      'ojo_morado',
+      'vendas',
+      'alma',
+    ])
+    const { container } = render(
+      <>
+        {AVATARES.map(({ id }) =>
+          ASPECTOS_AVATAR.map((aspecto) => (
+            <Avatar
+              key={`${id}-${aspecto}`}
+              avatar={id}
+              aspecto={aspecto}
+            />
+          )),
+        )}
+      </>,
+    )
+    const avatares = Array.from(container.querySelectorAll('.avatar'))
+    expect(avatares).toHaveLength(AVATARES.length * ASPECTOS_AVATAR.length)
+    expect(
+      new Set(avatares.map((nodo) => nodo.querySelector('img')?.src)).size,
+    ).toBe(AVATARES.length)
+    expect(
+      container.querySelectorAll('progress, meter, output, [role="progressbar"]'),
+    ).toHaveLength(0)
+
+    const formasVistas = new Map<string, string>()
+    for (const nodo of avatares) {
+      const avatar = nodo.getAttribute('data-avatar') ?? ''
+      const aspecto = nodo.getAttribute('data-aspecto') ?? ''
+      expect(avatar).toBeTruthy()
+      expect(aspecto).toBeTruthy()
+      expect(nodo.getAttribute('aria-hidden')).toBe('true')
+      expect(nodo.textContent).toBe('')
+      expect(nodo.querySelector('img')?.getAttribute('alt')).toBe('')
+      const capa = nodo.querySelector('.avatar__aspecto')
+      if (aspecto === 'feliz') {
+        expect(capa).toBeNull()
+        continue
+      }
+      expect(capa).not.toBeNull()
+      expect(capa?.getAttribute('data-forma')).toBe(aspecto)
+      expect(capa?.querySelector('svg.avatar__dibujo')).not.toBeNull()
+      const dibujo = capa?.innerHTML ?? ''
+      expect(dibujo).not.toBe('')
+      expect(dibujo).not.toMatch(/<text|<title|[0-9]+%/)
+      formasVistas.set(aspecto, dibujo)
+    }
+    expect(new Set(formasVistas.values()).size).toBe(4)
+    for (const forma of formasVistas.values()) {
+      expect(forma).not.toContain('progress')
+    }
+  })
+
+  it('progresa y retrocede de forma reversible entre aspectos', () => {
+    expect(normalizarAspecto()).toBe('feliz')
+    expect(normalizarAspecto(0)).toBe('feliz')
+    expect(normalizarAspecto(2)).toBe('ojo_morado')
+    expect(normalizarAspecto(4)).toBe('alma')
+    expect(normalizarAspecto(99)).toBe('alma')
+    expect(normalizarAspecto(-3)).toBe('feliz')
+    expect(normalizarAspecto('inventado' as never)).toBe('feliz')
+
+    let actual = 'feliz' as (typeof ASPECTOS_AVATAR)[number]
+    const progresion = [actual]
+    for (let paso = 1; paso < ASPECTOS_AVATAR.length; paso += 1) {
+      actual = siguienteAspecto(actual)
+      progresion.push(actual)
+    }
+    expect(progresion).toEqual([...ASPECTOS_AVATAR])
+    expect(siguienteAspecto('alma')).toBe('alma')
+
+    const regreso = [actual]
+    while (actual !== 'feliz') {
+      actual = anteriorAspecto(actual)
+      regreso.push(actual)
+    }
+    expect(regreso).toEqual([...ASPECTOS_AVATAR].reverse())
+    expect(anteriorAspecto('feliz')).toBe('feliz')
+
+    const { container, rerender } = render(
+      <Avatar avatar="zorro" aspecto="alma" />,
+    )
+    expect(container.querySelector('.avatar__aspecto--alma')).not.toBeNull()
+    rerender(<Avatar avatar="zorro" aspecto="feliz" />)
+    expect(container.querySelector('.avatar__aspecto')).toBeNull()
+    expect(container.querySelector('.avatar')?.getAttribute('data-aspecto')).toBe(
+      'feliz',
+    )
+    expect(container.querySelector('img')).not.toBeNull()
+  })
+
+  it('dibuja el palazo con palo, estrella de impacto, aplastamiento y viñeta sin texto', () => {
+    const { container } = render(<Avatar avatar="gato" reaccion="golpe" />)
+    const avatar = container.querySelector('.avatar')
+    expect(avatar?.getAttribute('data-reaccion')).toBe('golpe')
+    expect(container.querySelector('.avatar__palo')).not.toBeNull()
+    const impacto = container.querySelector('.avatar__impacto')
+    expect(impacto?.querySelector('svg')).not.toBeNull()
+    expect(impacto?.querySelector('polygon')).not.toBeNull()
+    expect(container.querySelector('[data-vineta="golpe"] svg')).not.toBeNull()
+    expect(avatar?.textContent).toBe('')
+  })
+
+  it('para cariño suelta corazones y retira las heridas del aspecto', () => {
+    const { container, rerender } = render(
+      <Avatar
+        avatar="rana"
+        aspecto="vendas"
+        reaccion="carino"
+        claveReaccion={1}
+      />,
+    )
+    const avatar = container.querySelector('.avatar')
+    expect(avatar?.getAttribute('data-reaccion')).toBe('carino')
+    expect(container.querySelector('.avatar__aspecto--vendas')).not.toBeNull()
+    expect(container.querySelectorAll('.avatar__corazon')).toHaveLength(3)
+    expect(container.querySelectorAll('.avatar__corazon svg')).toHaveLength(3)
+    expect(container.querySelector('[data-vineta="carino"] svg path')).not.toBeNull()
+    expect(avatar?.textContent).toBe('')
+
+    const reaccionAnterior = container.querySelector('.avatar__reaccion')
+    const imagenAnterior = container.querySelector('img')
+    rerender(
+      <Avatar
+        avatar="rana"
+        aspecto="vendas"
+        reaccion="carino"
+        claveReaccion={2}
+      />,
+    )
+    expect(container.querySelector('.avatar__reaccion')).not.toBe(
+      reaccionAnterior,
+    )
+    expect(container.querySelector('img')).not.toBe(imagenAnterior)
+
+    rerender(<Avatar avatar="rana" aspecto="feliz" reaccion={null} />)
+    expect(container.querySelector('.avatar__reaccion')).toBeNull()
+    expect(container.querySelector('.avatar__vineta')).toBeNull()
+    expect(container.querySelector('.avatar__aspecto')).toBeNull()
+    expect(container.querySelector('.avatar')?.getAttribute('data-reaccion')).toBeNull()
+  })
 })

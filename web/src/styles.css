@@ -529,10 +529,49 @@ select {
   user-select: none;
 }
 
+.avatar[data-reaccion],
+.avatar:not([data-aspecto='feliz']) {
+  position: relative;
+  isolation: isolate;
+}
+
 .avatar--grande {
   width: 56px;
   height: 56px;
   font-size: 1.5rem;
+}
+
+.avatar__imagen {
+  transform-origin: 50% 86%;
+}
+
+.avatar__aspecto,
+.avatar__reaccion,
+.avatar__vineta {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.avatar__aspecto {
+  z-index: 1;
+  transform-origin: 50% 86%;
+}
+
+.avatar__reaccion {
+  z-index: 2;
+}
+
+.avatar__vineta {
+  z-index: 3;
+  display: none;
+}
+
+.avatar__dibujo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 /* Listas */

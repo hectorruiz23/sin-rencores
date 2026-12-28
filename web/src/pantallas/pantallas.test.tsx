@@ -5,11 +5,53 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { crearAlmacenSesion } from '../cliente/almacen'
 import { ClienteHTTP } from '../cliente/http'
 import { crearFetchFalso, crearStorageFalso } from '../cliente/pruebas'
+import { CLAVE_SONIDO } from '../sonido'
 import { CrearSala } from './CrearSala'
 import { EntrarJugador } from './EntrarJugador'
+import { Inicio } from './Inicio'
 
 afterEach(() => {
   cleanup()
+  window.localStorage.clear()
+  vi.unstubAllGlobals()
+})
+
+describe('Inicio', () => {
+  it('silencia y reactiva el sonido cómico de la portada y recuerda la preferencia', async () => {
+    const usuario = userEvent.setup()
+    render(<Inicio />)
+
+    const boton = screen.getByRole('button', { name: /Sonido cómico/ })
+    expect(boton.getAttribute('aria-pressed')).toBe('true')
+    expect(boton.textContent).toContain('activado')
+
+    await usuario.click(boton)
+    expect(boton.getAttribute('aria-pressed')).toBe('false')
+    expect(boton.textContent).toContain('silenciado')
+    expect(window.localStorage.getItem(CLAVE_SONIDO)).toBe('silencio')
+
+    await usuario.click(boton)
+    expect(boton.getAttribute('aria-pressed')).toBe('true')
+    expect(boton.textContent).toContain('activado')
+    expect(window.localStorage.getItem(CLAVE_SONIDO)).toBe('activo')
+  })
+
+  it('no falla al activar el sonido si el navegador lo bloquea', async () => {
+    const usuario = userEvent.setup()
+    class AudioBloqueado {
+      constructor() {
+        throw new Error('audio bloqueado')
+      }
+    }
+    vi.stubGlobal('AudioContext', AudioBloqueado)
+    render(<Inicio />)
+
+    const boton = screen.getByRole('button', { name: /Sonido cómico/ })
+    await usuario.click(boton)
+    await usuario.click(boton)
+    expect(boton.getAttribute('aria-pressed')).toBe('true')
+    expect(boton.textContent).toContain('activado')
+  })
 })
 
 describe('CrearSala', () => {
