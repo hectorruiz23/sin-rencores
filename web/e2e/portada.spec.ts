@@ -10,7 +10,7 @@ const DIRECTORIO_CAPTURAS = path.resolve(
 
 async function instalarAudioFalso(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const ventana = window as unknown as { __tonos?: number }
+    const ventana = window as unknown as { __tonos?: number; __inicio: number }
     ventana.__tonos = 0
     class AudioFalso {
       state = 'running'
@@ -27,7 +27,8 @@ async function instalarAudioFalso(page: Page): Promise<void> {
             exponentialRampToValueAtTime() {},
           },
           connect() {},
-          start() {
+          start(inicio: number) {
+            if (!ventana.__tonos) ventana.__inicio = inicio
             ventana.__tonos = (ventana.__tonos ?? 0) + 1
           },
           stop() {},
@@ -461,4 +462,37 @@ test('mantiene la mirada de desconfianza y el golpe estáticos con movimiento re
 
 test.beforeAll(() => {
   fs.mkdirSync(DIRECTORIO_CAPTURAS, { recursive: true })
+})
+
+test('cada mascota conserva su golpe y cambia de cara al sonar el impacto', async ({ page }) => {
+  await instalarAudioFalso(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await page.addStyleTag({ content: '.pandilla * { animation-play-state: paused !important }' })
+  for (let i = 0; i < 3; i++) await page.mouse.click(8, 8)
+
+  const inicio = await page.evaluate(() => (window as unknown as { __inicio: number }).__inicio)
+  expect(inicio).toBe(0.15)
+  const palos = page.locator('.pandilla svg.avatar__palo')
+  await expect(palos).toHaveCount(3)
+  for (const ms of [inicio * 1000 - 1, inicio * 1000, 190, 600]) {
+    const caras = await page.locator('.pandilla .avatar').evaluateAll((avatares, t) =>
+      avatares.map((avatar) => {
+        for (const animacion of avatar.getAnimations({ subtree: true })) {
+          animacion.currentTime = t
+        }
+        const opacidad = (selector: string) =>
+          Number(getComputedStyle(avatar.querySelector(selector)!).opacity)
+        return [
+          opacidad('.avatar__antes'),
+          opacidad('.avatar__imagen'),
+          opacidad('.avatar__palo'),
+          opacidad('.avatar__impacto'),
+        ]
+      }), ms)
+    for (const cara of caras) {
+      expect(cara).toEqual([Number(ms < 150), Number(ms >= 150), Number(ms < 600), Number(ms === 190)])
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  }
 })

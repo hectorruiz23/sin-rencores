@@ -96,12 +96,12 @@ function programarTono(contexto: AudioContext, tono: Tono): void {
   oscilador.stop(inicio + tono.duracion + 0.02)
 }
 
-function programarGolpe(contexto: AudioContext): void {
+function programarGolpe(contexto: AudioContext, retraso: number): void {
   programarTono(contexto, {
     onda: 'square',
     desde: 120,
     hasta: 55,
-    inicio: 0,
+    inicio: retraso,
     duracion: 0.12,
     volumen: 0.05,
   })
@@ -109,7 +109,7 @@ function programarGolpe(contexto: AudioContext): void {
     onda: 'triangle',
     desde: 190,
     hasta: 70,
-    inicio: 0,
+    inicio: retraso,
     duracion: 0.22,
     volumen: 0.16,
   })
@@ -117,7 +117,7 @@ function programarGolpe(contexto: AudioContext): void {
     onda: 'sine',
     desde: 560,
     hasta: 190,
-    inicio: 0.09,
+    inicio: retraso + 0.09,
     duracion: 0.2,
     volumen: 0.11,
   })
@@ -139,6 +139,7 @@ function programarCarino(contexto: AudioContext): void {
 
 export interface OpcionesSonido {
   activo?: boolean
+  retraso?: number
   crearContexto?: () => AudioContext | null
 }
 
@@ -169,7 +170,7 @@ export function reproducirSonido(
       }
     }
     if (tipo === 'golpe') {
-      programarGolpe(contexto)
+      programarGolpe(contexto, opciones.retraso ?? 0)
     } else {
       programarCarino(contexto)
     }
@@ -187,5 +188,6 @@ export function reproducirSonidoPortada(
   return reproducirSonido(tipo, {
     activo,
     crearContexto: opciones.crearContexto,
+    retraso: opciones.retraso,
   })
 }

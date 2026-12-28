@@ -94,7 +94,7 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
   text-wrap: balance;
 }
 .pandilla { display: flex; justify-content: center; align-items: end; }
-.pandilla .avatar { width: 31%; height: auto; aspect-ratio: 120 / 112; transform: rotate(-12deg); }
+.pandilla .avatar { position: relative; width: 31%; height: auto; aspect-ratio: 120 / 112; transform: rotate(-12deg); }
 .pandilla .avatar:nth-child(2) { width: 38%; margin: 0 -5%; z-index: 1; transform: none; }
 .pandilla .avatar:last-child { transform: rotate(12deg); }
 .pandilla img { filter: drop-shadow(0 4px white); }
@@ -396,15 +396,19 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
 /* Avatares: palazo, cariño, aspectos progresivos y viñeta estática. */
 .avatar__palo {
   position: absolute;
-  top: -32%;
-  left: 50%;
-  width: 11%;
-  height: 58%;
-  border: 2px solid var(--texto);
-  border-radius: 999px;
-  background: linear-gradient(90deg, #f0bd77 0 45%, #c98843 45% 100%);
-  transform-origin: 50% 100%;
+  top: -22%;
+  left: 24%;
+  width: 88%;
+  transform-origin: 88% 62%;
   opacity: 0;
+}
+.pandilla .avatar:last-child .avatar__reaccion--golpe {
+  transform: scaleX(-1);
+}
+.avatar__antes {
+  display: none;
+  position: absolute;
+  inset: 0;
 }
 .avatar__impacto {
   position: absolute;
@@ -414,6 +418,17 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
   aspect-ratio: 1;
   opacity: 0;
 }
+.avatar__impacto::before,
+.avatar__impacto::after {
+  content: "";
+  position: absolute;
+  width: 23%;
+  aspect-ratio: 1;
+  background: var(--texto);
+  clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+}
+.avatar__impacto::before { left: -16%; top: 34%; transform: rotate(12deg); }
+.avatar__impacto::after { right: -9%; top: 3%; transform: rotate(-12deg); }
 .avatar__corazon {
   position: absolute;
   aspect-ratio: 1;
@@ -442,16 +457,24 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .avatar[data-reaccion='golpe'] img.avatar__imagen {
-    animation: avatar-aplastar .8s cubic-bezier(.3, .7, .3, 1) both;
+  .avatar:is([data-reaccion='golpe'], .avatar--reaccion-golpe) img.avatar__imagen {
+    animation: avatar-aplastar .6s ease-out both;
   }
-  .avatar[data-reaccion='golpe'] .avatar__palo {
+  .avatar:is([data-reaccion='golpe'], .avatar--reaccion-golpe) .avatar__palo {
     display: block;
-    animation: avatar-palo .8s cubic-bezier(.2, .8, .3, 1) both;
+    animation: avatar-palo .6s ease-out both;
   }
-  .avatar[data-reaccion='golpe'] .avatar__impacto {
+  .avatar:is([data-reaccion='golpe'], .avatar--reaccion-golpe) .avatar__impacto {
     display: block;
-    animation: avatar-impacto .8s ease-out both;
+    animation: avatar-impacto .6s ease-out both;
+  }
+  /* El contacto llega al 25% de 600 ms, a la vez que el audio de Inicio. */
+  .pandilla .avatar.avatar--reaccion-golpe img.avatar__antes {
+    display: block;
+    animation: avatar-antes .6s steps(1) both;
+  }
+  .pandilla .avatar.avatar--reaccion-golpe img.avatar__imagen {
+    animation: avatar-aplastar .6s ease-out both, avatar-despues .6s steps(1) both;
   }
   .avatar[data-reaccion='carino'] img.avatar__imagen {
     animation: avatar-mimos 1.1s ease-in-out both;
@@ -494,26 +517,35 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
   }
 }
 
+@keyframes avatar-antes {
+  0% { opacity: 1; }
+  25%, 100% { opacity: 0; }
+}
+@keyframes avatar-despues {
+  0% { opacity: 0; }
+  25%, 100% { opacity: 1; }
+}
 @keyframes avatar-palo {
-  0% { opacity: 0; transform: translate(-50%, -170%) rotate(26deg); }
-  18% { opacity: 1; }
-  46% { opacity: 1; transform: translate(-50%, -18%) rotate(-16deg); }
-  54% { opacity: 1; transform: translate(-50%, 4%) rotate(8deg); }
-  66% { opacity: 1; transform: translate(-50%, -12%) rotate(-10deg); }
-  100% { opacity: 0; transform: translate(-50%, -170%) rotate(22deg); }
+  0% { opacity: 0; transform: rotate(27deg) scale(.7); }
+  10% { opacity: 1; transform: rotate(35deg); animation-timing-function: ease-in; }
+  25% { opacity: 1; transform: rotate(-6deg); }
+  31% { opacity: 1; transform: translateY(14%) rotate(-12deg); }
+  48% { opacity: 1; transform: translateY(-18%) rotate(26deg); }
+  62%, 100% { opacity: 0; transform: translateY(-45%) rotate(48deg) scale(.65); }
 }
 @keyframes avatar-impacto {
-  0%, 44% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(-28deg); }
-  52% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(8deg); }
-  64% { opacity: 1; transform: translate(-50%, -50%) scale(.96) rotate(-4deg); }
-  82%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.05) rotate(4deg); }
+  0%, 25% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-22deg); }
+  26% { opacity: 1; }
+  32% { opacity: 1; transform: translate(-50%, -50%) scale(1.3) rotate(9deg); }
+  47% { opacity: 1; transform: translate(-50%, -50%) scale(.93) rotate(-5deg); }
+  66%, 100% { opacity: 0; transform: translate(-50%, -80%) scale(.6) rotate(18deg); }
 }
 @keyframes avatar-aplastar {
-  0%, 44% { transform: none; }
-  52% { transform: translateY(7%) scale(1.12, .78); }
-  63% { transform: translateY(-4%) scale(.94, 1.08); }
-  75% { transform: scale(1.03, .97); }
-  86% { transform: scale(.99, 1.01); }
+  0%, 25% { transform: none; }
+  32% { transform: scale(1.19, .62) rotate(-5deg); }
+  49% { transform: translateY(-10%) scale(.9, 1.14) rotate(5deg); }
+  66% { transform: scale(1.06, .92) rotate(-3deg); }
+  82% { transform: scale(.98, 1.03); }
   100% { transform: none; }
 }
 @keyframes avatar-mimos {

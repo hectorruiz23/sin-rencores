@@ -141,7 +141,10 @@ export function Inicio() {
         ultimo: mascota,
       }
     })
-    reproducirSonidoPortada('golpe', { activo: sonidoActivo })
+    reproducirSonidoPortada('golpe', {
+      activo: sonidoActivo,
+      retraso: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 0.15,
+    })
   }, [sonidoActivo])
 
   const alternarSonido = () => {
@@ -251,6 +254,11 @@ export function Inicio() {
                 avatar={mascota}
                 aspecto={normalizarAspecto(estado.golpes[mascota])}
                 reaccion={estado.ultimo === mascota ? 'golpe' : null}
+                golpeDesde={
+                  estado.golpes[mascota] > 0
+                    ? normalizarAspecto(estado.golpes[mascota] - 1)
+                    : undefined
+                }
                 claveReaccion={estado.golpes[mascota]}
                 desconfianza={desconfianza}
               />

@@ -70,6 +70,8 @@ export interface AvatarProps {
    * aspecto anterior se recupera la ilustración correspondiente.
    */
   aspecto?: AspectoAvatar | number
+  /** En portada cada mascota completa su golpe aunque otra reciba el siguiente. */
+  golpeDesde?: AspectoAvatar
   /**
    * Reacción de un solo uso. `golpe` entra con un palo, marca el impacto y
    * aplasta y rebota al avatar; `carino` suelta corazones sobre el nuevo aspecto.
@@ -82,6 +84,19 @@ export interface AvatarProps {
   desconfianza?: boolean
 }
 
+function Garrote() {
+  return (
+    <svg className="avatar__palo" viewBox="0 0 120 56" fill="none" stroke="#211733" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 18Q24 8 33 3M41 14L49 6" strokeWidth="4" />
+      <path d="M97 30Q86 30 55 21C30 14 6 16 4 33S26 56 53 48Q82 39 98 40C104 51 117 45 116 34S103 20 97 30Z" fill="#ca7337" strokeWidth="5" />
+      <path d="M9 34Q10 15 50 24L92 33Q66 32 41 36T9 34" fill="#ffbf60" stroke="none" />
+      <path d="M16 28Q23 24 35 26" stroke="#fff1b1" strokeWidth="4" />
+      <path d="M21 42Q28 44 36 42M51 31L65 33M88 30L86 40M96 32L94 39" strokeWidth="3" />
+      <ellipse cx="43" cy="36" rx="5" ry="3" strokeWidth="3" />
+    </svg>
+  )
+}
+
 function EstrellaImpacto() {
   return (
     <svg
@@ -91,7 +106,7 @@ function EstrellaImpacto() {
       focusable="false"
     >
       <polygon
-        points="32 2 38 20 55 9 46 26 63 32 46 38 55 55 38 44 32 62 26 44 9 55 18 38 1 32 18 26 9 9 26 20"
+        points="29 3 37 19 56 7 48 26 62 34 46 38 57 53 37 46 29 62 24 44 5 51 16 36 2 27 19 24 12 8 27 19"
         fill="#ffdf41"
         stroke="#211733"
         strokeWidth="4"
@@ -176,6 +191,7 @@ export function Avatar({
   tamano = 'normal',
   className,
   aspecto,
+  golpeDesde,
   reaccion,
   claveReaccion,
   desconfianza = false,
@@ -190,13 +206,15 @@ export function Avatar({
       ? reaccion
       : null
   const clave = claveReaccion === undefined ? '' : String(claveReaccion)
-  const claveImagen = reaccionActiva
-    ? `${reaccionActiva}-${clave}`
+  const anterior = ilustraciones[`../ilustraciones/${limpio}/${golpeDesde}.svg`]
+  const animacion = golpeDesde ? 'golpe' : reaccionActiva
+  const claveImagen = animacion
+    ? `${animacion}-${clave}`
     : 'base'
   const clases = [
     'avatar',
     `avatar--${tamano}`,
-    reaccionActiva ? `avatar--reaccion-${reaccionActiva}` : '',
+    animacion ? `avatar--reaccion-${animacion}` : '',
     desconfianza ? 'avatar--desconfianza' : '',
     className,
   ]
@@ -225,14 +243,17 @@ export function Avatar({
           {inicial}
         </span>
       )}
-      {reaccionActiva && (
+      {anterior && (
+        <img key={`antes-${clave}`} className="avatar__antes" src={anterior} alt="" draggable={false} />
+      )}
+      {animacion && (
         <span
-          key={`reaccion-${reaccionActiva}-${clave}`}
-          className={`avatar__reaccion avatar__reaccion--${reaccionActiva}`}
+          key={`reaccion-${animacion}-${clave}`}
+          className={`avatar__reaccion avatar__reaccion--${animacion}`}
         >
-          {reaccionActiva === 'golpe' ? (
+          {animacion === 'golpe' ? (
             <>
-              <span className="avatar__palo" />
+              <Garrote />
               <span className="avatar__impacto">
                 <EstrellaImpacto />
               </span>
