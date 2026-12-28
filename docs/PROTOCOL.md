@@ -1,6 +1,6 @@
 # Protocolo — Sin Rencores
 
-Este documento fija el contrato de red y de mensajes de Sin Rencores: endpoints de creación, alta, reanudación y WebSocket; credenciales; comandos; snapshots; revisiones; tiempo, plazo y pausa; proyecciones por rol en cada fase; rechazos y reconexión. La arquitectura que lo sostiene está en [ARCHITECTURE.md](ARCHITECTURE.md), las reglas funcionales en [GAME_RULES.md](GAME_RULES.md) y el alcance en [PRODUCT.md](PRODUCT.md).
+Este documento fija el contrato de red y de mensajes de Sin Rencores: endpoints de creación, alta, reanudación y WebSocket; credenciales; comandos; snapshots; revisiones; tiempo, plazo y pausa; proyecciones por rol en cada fase; rechazos y reconexión. La arquitectura que lo sostiene está en [ARCHITECTURE.md](ARCHITECTURE.md), las reglas funcionales en [GAME_RULES.md](GAME_RULES.md), los recorridos y esquemas de interfaz en [UX.md](UX.md) y el alcance en [PRODUCT.md](PRODUCT.md).
 
 Esta tarjeta define el contrato y sus ejemplos compartidos, pero **no implementa todavía el transporte**: `make scenario` sigue comprobando que `/api/...` no se captura con la SPA. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
 

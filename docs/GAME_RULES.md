@@ -1,6 +1,6 @@
 # Reglas del juego — Sin Rencores
 
-Este documento fija el contrato de juego de Sin Rencores: roles, fases, cola de preguntas, votación, pausa, cierre, podio, finalización y privacidad. El alcance de producto y los valores iniciales están en [PRODUCT.md](PRODUCT.md); la arquitectura interna y los mensajes de red en [ARCHITECTURE.md](ARCHITECTURE.md) y [PROTOCOL.md](PROTOCOL.md). Los ejemplos verificables están en [testdata/partidas.json](../testdata/partidas.json) y [testdata/protocol/alta.json](../testdata/protocol/alta.json) (con el resto de casos en `testdata/protocol/`).
+Este documento fija el contrato de juego de Sin Rencores: roles, fases, cola de preguntas, votación, pausa, cierre, podio, finalización y privacidad. El alcance de producto y los valores iniciales están en [PRODUCT.md](PRODUCT.md); los recorridos, esquemas y accesibilidad en [UX.md](UX.md); la arquitectura interna y los mensajes de red en [ARCHITECTURE.md](ARCHITECTURE.md) y [PROTOCOL.md](PROTOCOL.md). Los ejemplos verificables están en [testdata/partidas.json](../testdata/partidas.json) y [testdata/protocol/alta.json](../testdata/protocol/alta.json) (con el resto de casos en `testdata/protocol/`).
 
 ## Roles y permisos
 
