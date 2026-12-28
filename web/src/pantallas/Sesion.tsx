@@ -8,6 +8,7 @@ import {
   BannerSinConexion,
   Boton,
   CompositorPregunta,
+  ControlesAnfitrion,
   ElementoLista,
   Lista,
   ListaCandidatosPasiva,
@@ -132,6 +133,11 @@ export function Sesion({
       onEnviarPregunta={enviarPregunta}
       onVotar={enviarVoto}
       onCerrarRonda={cerrarRonda}
+      onPausar={() => sesion.enviarComando('pausar', {})}
+      onReanudar={() => sesion.enviarComando('reanudar', {})}
+      onSaltar={() => sesion.enviarComando('saltar_pregunta', {})}
+      onSiguiente={() => sesion.enviarComando('siguiente', {})}
+      onFinalizar={() => sesion.enviarComando('finalizar', {})}
       onReintentar={sesion.reintentarAhora}
       onReconectar={sesion.reconectarAhora}
     />
@@ -149,6 +155,11 @@ export interface VistaSesionProps {
   onEnviarPregunta: (texto: string) => Promise<ResultadoEnvioPregunta>
   onVotar: (candidatoId: string) => Promise<ResultadoComando>
   onCerrarRonda: () => Promise<ResultadoComando>
+  onPausar?: () => Promise<ResultadoComando>
+  onReanudar?: () => Promise<ResultadoComando>
+  onSaltar?: () => Promise<ResultadoComando>
+  onSiguiente?: () => Promise<ResultadoComando>
+  onFinalizar?: () => Promise<ResultadoComando>
   onReintentar: () => void
   onReconectar: () => void
   origen?: string
@@ -165,6 +176,11 @@ export function VistaSesion({
   onEnviarPregunta,
   onVotar,
   onCerrarRonda,
+  onPausar,
+  onReanudar,
+  onSaltar,
+  onSiguiente,
+  onFinalizar,
   onReintentar,
   onReconectar,
   origen,
@@ -176,8 +192,6 @@ export function VistaSesion({
     candidatoId: string
   } | null>(null)
   const [errorVoto, setErrorVoto] = useState<string | null>(null)
-  const [cerrandoRonda, setCerrandoRonda] = useState(false)
-  const [errorCierre, setErrorCierre] = useState<string | null>(null)
   const jugadores = snapshot.lobby?.jugadores ?? []
   const esLobby = snapshot.fase === 'lobby'
   const esObservador = snapshot.tu.rol === 'observador'
@@ -191,8 +205,6 @@ export function VistaSesion({
   useEffect(() => {
     setVotoPendiente(null)
     setErrorVoto(null)
-    setCerrandoRonda(false)
-    setErrorCierre(null)
   }, [rondaIdActual, snapshot.fase])
 
   useEffect(() => {
@@ -260,17 +272,6 @@ export function VistaSesion({
     }
   }
 
-  async function manejarCierreRonda() {
-    if (cerrandoRonda) return
-    setCerrandoRonda(true)
-    setErrorCierre(null)
-    const resultado = await onCerrarRonda()
-    if (!resultado.ok) {
-      setCerrandoRonda(false)
-      setErrorCierre(resultado.error.mensaje)
-    }
-  }
-
   function compositor(clase?: string) {
     if (!puedeAportar) return null
     return (
@@ -281,6 +282,28 @@ export function VistaSesion({
       />
     )
   }
+
+  const sinComando = async (): Promise<ResultadoComando> => ({
+    ok: true,
+    confirmacion: null,
+    revision: snapshot.revision,
+  })
+
+  const controlesAnfitrion =
+    controles !== null ? (
+      <ControlesAnfitrion
+        fase={snapshot.fase}
+        controles={controles}
+        conectado={conectado}
+        rondaId={rondaIdActual}
+        onPausar={onPausar ?? sinComando}
+        onReanudar={onReanudar ?? sinComando}
+        onSaltar={onSaltar ?? sinComando}
+        onCerrarRonda={onCerrarRonda}
+        onSiguiente={onSiguiente ?? sinComando}
+        onFinalizar={onFinalizar ?? sinComando}
+      />
+    ) : null
 
   function contenidoFase() {
     if (esLobby) {
@@ -447,26 +470,7 @@ export function VistaSesion({
               />
             </>
           )}
-          {controles !== null && controles.cerrar_ronda && (
-            <div className="ronda-controles">
-              <Boton
-                variante="principal"
-                tamano="grande"
-                className="boton--bloque"
-                cargando={cerrandoRonda}
-                textoCargando="Cerrando…"
-                disabled={!conectado}
-                onClick={manejarCierreRonda}
-              >
-                Cerrar ronda
-              </Boton>
-              {errorCierre && (
-                <Aviso tono="error" titulo="No se pudo cerrar la ronda">
-                  {errorCierre}
-                </Aviso>
-              )}
-            </div>
-          )}
+          {controlesAnfitrion}
           {compositor()}
         </>
       )
@@ -491,6 +495,7 @@ export function VistaSesion({
           {resultado.podio.length === 0 && (
             <p className="notice">Nadie votó en esta ronda.</p>
           )}
+          {controlesAnfitrion}
           {compositor()}
         </>
       )
@@ -499,10 +504,23 @@ export function VistaSesion({
     if (snapshot.fase === 'espera_pregunta') {
       return (
         <>
-          <p className="notice">
-            El anfitrión decidirá cuándo continuar. Puedes aportar una
-            pregunta; se guarda sin tu nombre.
-          </p>
+          {esObservador ? (
+            <p className="notice">
+              La partida continuará cuando el anfitrión lo indique.
+            </p>
+          ) : controles !== null ? (
+            <p className="notice">
+              {controles.siguiente
+                ? 'Ya hay jugadores suficientes y una pregunta disponible. Pulsa «Siguiente» para continuar o finaliza la partida.'
+                : 'Para continuar hacen falta al menos 3 jugadores activos y una pregunta disponible. Aporta una pregunta o espera a que se conecten jugadores; también puedes finalizar la partida.'}
+            </p>
+          ) : (
+            <p className="notice">
+              El anfitrión decidirá cuándo continuar. Puedes aportar una
+              pregunta; se guarda sin tu nombre.
+            </p>
+          )}
+          {controlesAnfitrion}
           {compositor()}
         </>
       )
