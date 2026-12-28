@@ -2,7 +2,7 @@
 
 Este documento fija el contrato de red y de mensajes de Sin Rencores: endpoints de creación, alta, reanudación y WebSocket; credenciales; comandos; snapshots; revisiones; tiempo, plazo y pausa; proyecciones por rol en cada fase; rechazos y reconexión. La arquitectura que lo sostiene está en [ARCHITECTURE.md](ARCHITECTURE.md), las reglas funcionales en [GAME_RULES.md](GAME_RULES.md), los recorridos y esquemas de interfaz en [UX.md](UX.md) y el alcance en [PRODUCT.md](PRODUCT.md).
 
-El contrato y sus ejemplos compartidos están definidos, pero **el transporte aún no se implementa**: `make scenario` ejecuta el test integrado del dominio y sigue comprobando que `/api/...` no se captura con la SPA. El cálculo de puntuaciones, podio y clasificación final vive en el dominio. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
+El contrato y sus ejemplos compartidos están definidos; la capa de salas en memoria ya implementa el registro, el ciclo de vida, los plazos y las suscripciones en `internal/salas`, pero **el transporte HTTP/WS aún no se implementa**: `make scenario` ejecuta el test integrado del dominio y sigue comprobando que `/api/...` no se captura con la SPA. El cálculo de puntuaciones, podio y clasificación final vive en el dominio. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
 
 ## Alcance y versionado
 
