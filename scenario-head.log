@@ -1,0 +1,88 @@
+cd web && npm run build
+npm notice run sin-rencores-web@0.1.0 build
+npm notice run vite build
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 94 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.44 kB │ gzip:   0.28 kB
+dist/assets/index-BUZGGfVW.css   41.11 kB │ gzip:   8.11 kB
+dist/assets/index-DrVkhLhE.js   372.24 kB │ gzip: 105.11 kB
+
+✓ built in 134ms
+go build -o build/sin-rencores .
+go test -count=1 -v -run '^TestIntegracion' ./internal/dominio
+=== RUN   TestIntegracionPartidaCompletaCincoJugadores
+--- PASS: TestIntegracionPartidaCompletaCincoJugadores (0.00s)
+=== RUN   TestIntegracionSaltarYAgotarPreguntas
+=== RUN   TestIntegracionSaltarYAgotarPreguntas/saltar_consume_la_activa_y_abre_la_siguiente_pendiente
+=== RUN   TestIntegracionSaltarYAgotarPreguntas/cerrar_la_última_pregunta_entra_en_espera_y_permite_finalizar
+--- PASS: TestIntegracionSaltarYAgotarPreguntas (0.00s)
+    --- PASS: TestIntegracionSaltarYAgotarPreguntas/saltar_consume_la_activa_y_abre_la_siguiente_pendiente (0.00s)
+    --- PASS: TestIntegracionSaltarYAgotarPreguntas/cerrar_la_última_pregunta_entra_en_espera_y_permite_finalizar (0.00s)
+=== RUN   TestIntegracionAnfitrionDirectorSinVoto
+--- PASS: TestIntegracionAnfitrionDirectorSinVoto (0.00s)
+=== RUN   TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado
+--- PASS: TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado (0.00s)
+=== RUN   TestIntegracionDosSalasConEstadosDistintos
+--- PASS: TestIntegracionDosSalasConEstadosDistintos (0.00s)
+PASS
+ok  	github.com/hectorruiz23/sin-rencores/internal/dominio	0.004s
+BIN="build/sin-rencores" NPM="npm" ./scripts/scenario.sh
+humo OK: pin=8HMLWZ revision=5 catalogo=15 recursos=2
+escenario-ws OK: dos salas reales, voto y cambio, confirmación privada, control denegado a observador y jugador, cierre y avance, mensajes JSON agregados sin secretos, origen ajeno 403 y frame gigante 1009; reconexión HTTP/WS tras votar sin doble voto ni duplicados, cierre tardío de socket viejo 4409, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y sala B operativa
+npm notice run sin-rencores-web@0.1.0 test:e2e
+npm notice run playwright test
+
+Running 30 tests using 8 workers
+
+(node:970) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:971) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:973) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:972) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:974) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:976) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:975) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:977) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   8 e2e/avatares.spec.ts:56:1 › con audio bloqueado el interruptor de sonido no falla ni deja errores (284ms)
+  ✓   2 e2e/acceso.spec.ts:89:1 › crea sala como anfitrión director en pantalla grande sin perfil (434ms)
+  ✓   5 e2e/acceso.spec.ts:123:1 › valida la lista de preguntas y conserva los datos corregibles (498ms)
+  ✓   1 e2e/acceso.spec.ts:40:1 › crea sala como anfitrión jugador con perfil, temporizador y preguntas propias (596ms)
+  ✓   7 e2e/avatares.spec.ts:5:1 › las 16 siluetas cargan y el sonido cómico de portada se silencia y persiste (517ms)
+  ✓  10 e2e/avatares.spec.ts:373:1 › el podio sincroniza la reacción con la aparición del ganador y acentúa el consenso sin añadir textos (165ms)
+  ✓   3 e2e/acceso.spec.ts:229:1 › la televisión entra solo con PIN como observador sin perfil (718ms)
+  ✓  14 e2e/direccion.spec.ts:643:1 › avisa del caducado de una sesión guardada y limpia la credencial local (174ms)
+  ✓   6 e2e/acceso.spec.ts:285:1 › errores de sala inexistente y nombre duplicado conservan los datos (851ms)
+  ✓   4 e2e/acceso.spec.ts:150:1 › alta por PIN y enlace directo tras refrescar con contextos separados (1.1s)
+  ✓   9 e2e/avatares.spec.ts:89:1 › las reacciones animan y con movimiento reducido queda la viñeta estática sin tapar la cara (1.7s)
+  ✓  13 e2e/direccion.spec.ts:560:1 › el anfitrión director no vota y la TV sigue el estado sin dirigir (1.7s)
+  ✓  18 e2e/lobby.spec.ts:247:1 › envío vacío y válido de preguntas anónimas no interrumpe la pregunta activa (1.3s)
+  ✓  12 e2e/direccion.spec.ts:363:1 › salto con confirmación sin puntos, cola agotada, aporte, siguiente y cancelación final (2.3s)
+  ✓  17 e2e/lobby.spec.ts:85:1 › lobby sincroniza altas y bajas, invita con QR local y deja la TV sin controles (2.0s)
+  ✓  16 e2e/final.spec.ts:435:1 › el anfitrión director finaliza desde el resultado sin figurar en la clasificación (2.1s)
+  ✓  23 e2e/portada.spec.ts:372:1 › mantiene la mirada de desconfianza y el golpe estáticos con movimiento reducido (254ms)
+  ✓  21 e2e/portada.spec.ts:110:1 › recorre la secuencia de toques en 320 px sin saltos ni desbordamiento (820ms)
+  ✓  25 e2e/spa.spec.ts:54:3 › carga la SPA sin scroll horizontal en móvil 360×800 (176ms)
+  ✓  27 e2e/spa.spec.ts:95:1 › los tokens y el texto visible cumplen contraste WCAG (133ms)
+  ✓  22 e2e/portada.spec.ts:270:1 › incluye los márgenes de escritorio, alterna el sonido silenciable y excluye controles, enlaces, scroll y duplicados (686ms)
+  ✓  26 e2e/spa.spec.ts:54:3 › carga la SPA sin scroll horizontal en televisión 1920×1080 (216ms)
+  ✓  28 e2e/spa.spec.ts:187:1 › respeta prefers-reduced-motion y conserva movimiento sin la preferencia (116ms)
+  ✓  15 e2e/final.spec.ts:199:1 › muestra ganadores y clasificación final tras empate, alta tardía y salida, y cierra la sesión (3.7s)
+  ✓  20 e2e/multijugador.spec.ts:1070:1 › alta tardía y recarga conservan identidad, voto y elegibilidad en la ronda siguiente (3.0s)
+  ✓  30 e2e/votacion.spec.ts:157:1 › papeleta móvil, privacidad del voto, TV con progreso agregado y cierre (2.9s)
+  ✓  29 e2e/visual.spec.ts:507:1 › genera capturas reproducibles y revisa foco, legibilidad, empates, 20 participantes, textos largos y movimiento reducido (3.0s)
+  ✓  11 e2e/direccion.spec.ts:225:1 › pausa congela reloj y votos, recarga del host, reanudación y reintento tras corte (6.4s)
+  ✓  24 e2e/revelacion.spec.ts:122:1 › revela el top 3 con empate, espera al anfitrión y desaparece con la siguiente pregunta (4.1s)
+  ✓  19 e2e/multijugador.spec.ts:581:1 › recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, empate y final (6.4s)
+
+  30 passed (9.1s)
+scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, humo del binario (assets de /j/{pin}, ruta profunda, catálogo, actualización WS del observador), HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), WebSocket real (dos salas, voto cambiable, confirmaciones privadas, progreso agregado sin desglose por persona, control denegado, cierre y avance, privacidad JSON, origen ajeno y frame gigante; recarga tras votar sin doble voto ni duplicados, cierre tardío de socket viejo, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y otra sala operativa), /api fuera de la SPA y SPA real en Chromium (móvil y TV, creación con ambas modalidades, alta por PIN y enlace tras refrescar, observador sin perfil, errores con datos conservados, lobby sincronizado con altas y bajas, mínimo de inicio, QR local decodificado, copia de enlace sin privilegios, aportes anónimos vacíos y válidos sin interrumpir la ronda activa, TV sin controles de edición, papeleta móvil con autovoto y cambio de voto, privacidad de la selección, TV con pregunta larga y progreso agregado, alta tardía, cierre simultáneo e intento tardío rechazado; revelación del podio con empate múltiple al 25 % en móvil y TV, pregunta larga y nombres extensos, solo top 3, porcentajes iguales legibles, controles separados, TV sin controles ni QR ni datos privados en el árbol accesible, sin autoavance y desaparición tras Siguiente con capturas revelacion-movil.png y revelacion-tv.png; dirección móvil con pausa de reloj y votos congelados, recarga del host, reanudación con el mismo restante y reintento tras corte, cancelación y confirmación de salto y finalización, cola agotada con aporte y continuación, invitada sin mandos, anfitrión director sin voto, TV siguiendo todas las fases sin dirigir y aviso de sala caducada; final con empate en cabeza, alta tardía, salida antes de cerrar la primera ronda, final durante pregunta posterior sin sumar el turno abierto, anfitrión jugador y director, clasificación idéntica en móvil y TV, rechazo partida_finalizada de comandos de juego tras finalizar y salida al inicio limpiando la identidad local, con capturas final-movil.png y final-tv.png; multijugador con cinco jugadores y una TV: ejemplo base 60/20/20, cola A→X→Y→B, cambio de voto, pausa con recarga y reanudación, empate 40/40/20 en la ronda siguiente, podio vacío, final durante la ronda abierta sin sumar, clasificación final conocida 2/2/2/1/0, privacidad de WS y DOM por rol sin credenciales ni atribuciones en el progreso agregado, alta tardía y recarga con capturas multijugador-tv.png, multijugador-final-movil.png y multijugador-final-tv.png); recorrido visual reproducible con 20 identidades sintéticas en móvil 360×800 y TV 1920×1080 (lobby 4×5, votación con progreso agregado y pregunta de 193 caracteres, pausa, podio con empate al 25 %, clasificación 10×2 con tres ganadores, foco visible sin recorte y movimiento reducido) con capturas en build/capturas/entrega/ y evidencia en evidencia.json y clasificacion.txt
