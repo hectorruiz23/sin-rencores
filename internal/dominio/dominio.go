@@ -10,6 +10,7 @@ import (
 	"math/rand"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -25,6 +26,10 @@ const (
 	// MinPregunta y MaxPregunta limitan la pregunta ya normalizada.
 	MinPregunta = 3
 	MaxPregunta = 200
+	// TemporizadorPorDefectoS es el valor por defecto del protocolo cuando la
+	// creación de sala omite temporizador_s. En Configuracion, TemporizadorS nil
+	// representa la ronda ilimitada explícita.
+	TemporizadorPorDefectoS = 30
 )
 
 //go:embed catalogo_preguntas.json
@@ -68,6 +73,13 @@ func cargarCatalogoEmbebido() []string {
 // Catalogo devuelve una copia del catálogo base embebido en su orden original.
 func Catalogo() []string {
 	return append([]string(nil), catalogoBase...)
+}
+
+// TemporizadorPorDefecto devuelve una copia del temporizador que aplica la
+// creación de salas cuando el cliente omite temporizador_s.
+func TemporizadorPorDefecto() *int {
+	valor := TemporizadorPorDefectoS
+	return &valor
 }
 
 // FuentePreguntas decide de dónde salen las preguntas base de una sala.
@@ -137,6 +149,10 @@ type NombreComando string
 const (
 	ComandoIniciarPartida  NombreComando = "iniciar_partida"
 	ComandoAportarPregunta NombreComando = "aportar_pregunta"
+	ComandoVotar           NombreComando = "votar"
+	ComandoCambiarVoto     NombreComando = "cambiar_voto"
+	ComandoPausar          NombreComando = "pausar"
+	ComandoReanudar        NombreComando = "reanudar"
 	ComandoSaltarPregunta  NombreComando = "saltar_pregunta"
 	ComandoCerrarRonda     NombreComando = "cerrar_ronda"
 	ComandoSiguiente       NombreComando = "siguiente"
@@ -232,7 +248,8 @@ type Perfil struct {
 }
 
 // Configuracion describe la creación de una sala. TemporizadorS nil significa
-// ronda ilimitada; los valores admitidos son 15, 30, 45 y 60 segundos.
+// ronda ilimitada; los valores admitidos son 15, 30, 45 y 60 segundos. La capa
+// de creación aplica TemporizadorPorDefectoS cuando el cliente omite el campo.
 type Configuracion struct {
 	PIN           string
 	Modalidad     Modalidad
@@ -288,6 +305,9 @@ type Ronda struct {
 	Pregunta   string
 	Votantes   []string
 	Candidatos []string
+	// votos guarda el último voto válido por jugador (votante -> candidato).
+	// Es estado interno: no se serializa ni se proyecta.
+	votos map[string]string
 }
 
 // IncluyeVotante indica si el jugador quedó congelado como votante de la ronda.
@@ -308,12 +328,13 @@ type EntradaPodio struct {
 	Porcentaje int
 }
 
-// Resultado es la salida de una ronda cerrada. En esta tarjeta el cierre aún no
-// calcula votos ni podio; la estructura queda lista para las tarjetas de voto y
-// puntuación.
+// Resultado es la salida de una ronda cerrada. El cálculo del podio y de los
+// aciertos corresponde a la tarjeta de puntuación; mientras tanto se conservan
+// los votos finales en un mapa privado para no exponerlos.
 type Resultado struct {
 	Pregunta string
 	Podio    []EntradaPodio
+	votos    map[string]string
 }
 
 // EntradaClasificacion es una fila de la clasificación final.
@@ -340,6 +361,10 @@ const (
 	EventoSesionDesconectada = "sesion_desconectada"
 	EventoPartidaIniciada    = "partida_iniciada"
 	EventoPreguntaAportada   = "pregunta_aportada"
+	EventoVotoEmitido        = "voto_emitido"
+	EventoVotoCambiado       = "voto_cambiado"
+	EventoTurnoPausado       = "turno_pausado"
+	EventoTurnoReanudado     = "turno_reanudado"
 	EventoRondaAbierta       = "ronda_abierta"
 	EventoRondaSaltada       = "ronda_saltada"
 	EventoRondaCerrada       = "ronda_cerrada"
@@ -362,6 +387,13 @@ type Estado struct {
 	Resultado         *Resultado
 	Clasificacion     []EntradaClasificacion
 
+	// Reloj del servidor: VenceEn es el vencimiento absoluto de la ronda
+	// temporizada abierta; RestanteMS congela el restante en pausa y PausaDesde
+	// guarda el instante de la pausa. Son internos y no se serializan.
+	VenceEn    time.Time `json:"-"`
+	RestanteMS int64     `json:"-"`
+	PausaDesde time.Time `json:"-"`
+
 	// La cola pendiente es privada y nunca guarda autor. La preferente mezcla
 	// aportes del anfitrión y de invitados en orden FIFO; la base conserva el
 	// orden resultante del catálogo o la lista propia.
@@ -376,10 +408,14 @@ type Estado struct {
 // vacío en los comandos sin alcance de ronda y coincidente con la ronda activa
 // en los que sí lo tienen. Texto solo se usa en aportar_pregunta.
 type Comando struct {
-	Nombre   NombreComando
-	SesionID string
-	RondaID  string
-	Texto    string
+	Nombre      NombreComando
+	SesionID    string
+	RondaID     string
+	Texto       string
+	CandidatoID string
+	// Ahora es la hora del servidor para comandos con plazo. AplicarEn también
+	// puede recibirla explícitamente y tiene prioridad si no es cero.
+	Ahora time.Time
 }
 
 // SolicitudAltaJugador contiene los datos sin normalizar de un alta de jugador.
@@ -395,6 +431,11 @@ type Transicion struct {
 	Aceptada bool
 	Error    *ErrorDominio
 	Eventos  []Evento
+	// SinCambio marca un no-op aceptado, como cambiar_voto al mismo candidato:
+	// no incrementa revisión ni emite eventos.
+	SinCambio bool
+	// Ignorada marca un aviso obsoleto descartado sin alterar el estado.
+	Ignorada bool
 }
 
 // NuevaSala crea la sala en lobby con su único anfitrión. La modalidad decide
@@ -554,9 +595,23 @@ func catalogoBarajado(aleatorio GeneradorAleatorio) []string {
 	return preguntas
 }
 
-// Aplicar valida y aplica un comando autenticado. Orden de validación:
-// forma, sesión/permiso, fase/final, ronda y condiciones de dominio.
+// Aplicar valida y aplica un comando autenticado usando la hora transportada
+// en el propio comando, si la hay. Para comandos con plazo conviene usar
+// AplicarEn con la hora del reloj inyectado. Orden de validación: forma,
+// sesión/permiso, finalizado, plazo vencido, fase/pausa, ronda y condiciones de
+// dominio.
 func (e Estado) Aplicar(c Comando) Transicion {
+	return e.AplicarEn(c.Ahora, c)
+}
+
+// AplicarEn valida y aplica un comando con la hora del servidor indicada. Si un
+// comando llega en el instante del vencimiento o después de él en una ronda
+// temporizada abierta, la ronda se cierra atómicamente una sola vez y el
+// comando se rechaza con plazo_cumplido.
+func (e Estado) AplicarEn(ahora time.Time, c Comando) Transicion {
+	if ahora.IsZero() {
+		ahora = c.Ahora
+	}
 	if !comandoConocido(c.Nombre) {
 		return rechazar(e, CodigoFormatoInvalido)
 	}
@@ -564,26 +619,28 @@ func (e Estado) Aplicar(c Comando) Transicion {
 	if !existe {
 		return rechazar(e, CodigoPermisoDenegado)
 	}
-	if c.Nombre == ComandoAportarPregunta {
-		if !rolPuedeAportar(sesion.Rol) {
-			return rechazar(e, CodigoPermisoDenegado)
-		}
-		if e.Fase == FaseFinalizado {
-			return rechazar(e, CodigoPartidaFinalizada)
-		}
-		if c.RondaID != "" {
-			return rechazar(e, CodigoRondaInvalida)
-		}
-		return e.aportarPregunta(c.Texto)
-	}
-	if !sesion.EsAnfitrion() {
+	if !permisoComando(sesion, c.Nombre) {
 		return rechazar(e, CodigoPermisoDenegado)
 	}
 	if e.Fase == FaseFinalizado {
 		return rechazar(e, CodigoPartidaFinalizada)
 	}
+	if e.plazoVencido(ahora) {
+		return e.cerrarPorPlazoYRechazar()
+	}
 
 	switch c.Nombre {
+	case ComandoAportarPregunta:
+		if c.RondaID != "" {
+			return rechazar(e, CodigoRondaInvalida)
+		}
+		return e.aportarPregunta(c.Texto)
+
+	case ComandoVotar:
+		return e.aplicarVoto(c, sesion, false)
+	case ComandoCambiarVoto:
+		return e.aplicarVoto(c, sesion, true)
+
 	case ComandoIniciarPartida:
 		if e.Fase != FaseLobby {
 			return rechazar(e, CodigoFaseInvalida)
@@ -599,7 +656,7 @@ func (e Estado) Aplicar(c Comando) Transicion {
 		}
 		n := e.clonar()
 		n.Revision++
-		n.abrirSiguienteRonda()
+		n.abrirSiguienteRonda(ahora)
 		return aceptar(n, Evento{
 			Tipo: EventoPartidaIniciada, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
 		}, Evento{
@@ -607,15 +664,36 @@ func (e Estado) Aplicar(c Comando) Transicion {
 		})
 
 	case ComandoSaltarPregunta:
+		if e.Fase != FaseTurnoAbierto && e.Fase != FasePausa {
+			return rechazar(e, CodigoFaseInvalida)
+		}
+		if e.Ronda == nil || c.RondaID == "" || c.RondaID != e.Ronda.ID {
+			return rechazar(e, CodigoRondaInvalida)
+		}
+		return e.saltarPregunta(ahora)
+
+	case ComandoPausar:
 		if e.Fase != FaseTurnoAbierto {
 			return rechazar(e, CodigoFaseInvalida)
 		}
 		if e.Ronda == nil || c.RondaID == "" || c.RondaID != e.Ronda.ID {
 			return rechazar(e, CodigoRondaInvalida)
 		}
-		return e.saltarPregunta()
+		return e.pausar(ahora)
+
+	case ComandoReanudar:
+		if e.Fase != FasePausa {
+			return rechazar(e, CodigoFaseInvalida)
+		}
+		if e.Ronda == nil || c.RondaID == "" || c.RondaID != e.Ronda.ID {
+			return rechazar(e, CodigoRondaInvalida)
+		}
+		return e.reanudar(ahora)
 
 	case ComandoCerrarRonda:
+		if e.Fase == FasePausa {
+			return rechazar(e, CodigoTurnoEnPausa)
+		}
 		if e.Fase != FaseTurnoAbierto {
 			return rechazar(e, CodigoFaseInvalida)
 		}
@@ -634,10 +712,10 @@ func (e Estado) Aplicar(c Comando) Transicion {
 		if c.RondaID != "" {
 			return rechazar(e, CodigoRondaInvalida)
 		}
-		return e.siguiente()
+		return e.siguiente(ahora)
 
 	case ComandoFinalizar:
-		if e.Fase != FaseTurnoAbierto && e.Fase != FaseResultado && e.Fase != FaseEsperaPregunta {
+		if e.Fase != FaseTurnoAbierto && e.Fase != FasePausa && e.Fase != FaseResultado && e.Fase != FaseEsperaPregunta {
 			return rechazar(e, CodigoFaseInvalida)
 		}
 		if c.RondaID != "" {
@@ -646,6 +724,150 @@ func (e Estado) Aplicar(c Comando) Transicion {
 		return e.finalizar()
 	}
 	return rechazar(e, CodigoFormatoInvalido)
+}
+
+// CumplirPlazo procesa el aviso de plazo del reloj inyectado. Solo cierra la
+// ronda si coincide con la ronda abierta temporizada y la hora del servidor ya
+// alcanzó el vencimiento. Un aviso obsoleto (otra ronda, pausa, ronda ya
+// cerrada o antes de tiempo) se descarta con Ignorada=true sin alterar estado
+// ni revisión.
+func (e Estado) CumplirPlazo(rondaID string, ahora time.Time) Transicion {
+	if e.Fase != FaseTurnoAbierto || e.TemporizadorS == nil || e.Ronda == nil || rondaID == "" || e.Ronda.ID != rondaID {
+		return Transicion{Estado: e, Ignorada: true}
+	}
+	if e.VenceEn.IsZero() || ahora.IsZero() || ahora.Before(e.VenceEn) {
+		return Transicion{Estado: e, Ignorada: true}
+	}
+	return e.cerrarRondaPorPlazo()
+}
+
+func (e Estado) aplicarVoto(c Comando, sesion Sesion, esCambio bool) Transicion {
+	if e.Fase == FasePausa {
+		return rechazar(e, CodigoTurnoEnPausa)
+	}
+	if e.Fase != FaseTurnoAbierto || e.Ronda == nil {
+		return rechazar(e, CodigoFaseInvalida)
+	}
+	if c.RondaID == "" || c.RondaID != e.Ronda.ID {
+		return rechazar(e, CodigoRondaInvalida)
+	}
+	jugadorID := sesion.JugadorID
+	jugador, existe := e.BuscarJugador(jugadorID)
+	if !existe || jugadorID == "" || !sesion.Conectada || !jugador.Conectado || !e.Ronda.IncluyeVotante(jugadorID) {
+		return rechazar(e, CodigoJugadorNoElegible)
+	}
+	if c.CandidatoID == "" || !e.Ronda.IncluyeCandidato(c.CandidatoID) {
+		return rechazar(e, CodigoCandidatoInvalido)
+	}
+
+	actual, yaVoto := e.Ronda.votos[jugadorID]
+	if !esCambio {
+		if yaVoto {
+			return rechazar(e, CodigoYaVoto)
+		}
+		n := e.clonar()
+		n.Revision++
+		n.asegurarVotosRonda()
+		n.Ronda.votos[jugadorID] = c.CandidatoID
+		return aceptar(n, Evento{
+			Tipo: EventoVotoEmitido, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
+		})
+	}
+	if !yaVoto {
+		return rechazar(e, CodigoNoHaVotado)
+	}
+	if actual == c.CandidatoID {
+		return Transicion{Estado: e, Aceptada: true, SinCambio: true}
+	}
+	n := e.clonar()
+	n.Revision++
+	n.asegurarVotosRonda()
+	n.Ronda.votos[jugadorID] = c.CandidatoID
+	return aceptar(n, Evento{
+		Tipo: EventoVotoCambiado, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
+	})
+}
+
+func (e Estado) plazoVencido(ahora time.Time) bool {
+	if e.Fase != FaseTurnoAbierto || e.TemporizadorS == nil || e.Ronda == nil {
+		return false
+	}
+	if e.VenceEn.IsZero() || ahora.IsZero() {
+		return false
+	}
+	return !ahora.Before(e.VenceEn)
+}
+
+func (e Estado) cerrarPorPlazoYRechazar() Transicion {
+	tr := e.cerrarRondaPorPlazo()
+	tr.Aceptada = false
+	tr.Error = nuevoError(CodigoPlazoCumplido)
+	return tr
+}
+
+func (e Estado) cerrarRondaPorPlazo() Transicion {
+	n := e.clonar()
+	n.Revision++
+	ronda := n.Ronda
+	n.Resultado = &Resultado{
+		Pregunta: ronda.Pregunta,
+		Podio:    make([]EntradaPodio, 0),
+		votos:    copiarVotos(ronda.votos),
+	}
+	n.Ronda = nil
+	n.Fase = FaseResultado
+	n.limpiarReloj()
+	return aceptar(n, Evento{
+		Tipo: EventoRondaCerrada, Revision: n.Revision, Fase: n.Fase, RondaID: ronda.ID,
+	})
+}
+
+func (e Estado) pausar(ahora time.Time) Transicion {
+	n := e.clonar()
+	n.Revision++
+	n.Fase = FasePausa
+	n.PausaDesde = ahora
+	n.VenceEn = time.Time{}
+	if e.TemporizadorS != nil {
+		restante := e.VenceEn.Sub(ahora)
+		if restante < 0 {
+			restante = 0
+		}
+		n.RestanteMS = restante.Milliseconds()
+	} else {
+		n.RestanteMS = 0
+	}
+	return aceptar(n, Evento{
+		Tipo: EventoTurnoPausado, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
+	})
+}
+
+func (e Estado) reanudar(ahora time.Time) Transicion {
+	n := e.clonar()
+	n.Revision++
+	n.Fase = FaseTurnoAbierto
+	n.PausaDesde = time.Time{}
+	if e.TemporizadorS != nil {
+		n.VenceEn = ahora.Add(time.Duration(e.RestanteMS) * time.Millisecond)
+	} else {
+		n.VenceEn = time.Time{}
+	}
+	n.RestanteMS = 0
+	return aceptar(n, Evento{
+		Tipo: EventoTurnoReanudado, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
+	})
+}
+
+func (n *Estado) limpiarReloj() {
+	n.VenceEn = time.Time{}
+	n.RestanteMS = 0
+	n.PausaDesde = time.Time{}
+}
+
+func (n *Estado) asegurarVotosRonda() {
+	if n.Ronda.votos == nil {
+		n.Ronda.votos = make(map[string]string)
+	}
 }
 
 // AltaJugador valida y añade un jugador invitado. Durante turno_abierto o
@@ -820,23 +1042,26 @@ func (e Estado) buscarSesion(sesionID string) (Sesion, bool) {
 	return Sesion{}, false
 }
 
-func (e Estado) saltarPregunta() Transicion {
+func (e Estado) saltarPregunta(ahora time.Time) Transicion {
 	n := e.clonar()
 	n.Revision++
 	rondaID := n.Ronda.ID
 	n.Ronda = nil
 	n.Resultado = nil
-	eventos := []Evento{{
-		Tipo: EventoRondaSaltada, Revision: n.Revision, Fase: n.Fase, RondaID: rondaID,
-	}}
+	n.limpiarReloj()
+	var eventos []Evento
 	if n.HayPreguntaPendiente() && n.CantidadJugadoresActivos() >= MinJugadores {
-		n.abrirSiguienteRonda()
+		n.abrirSiguienteRonda(ahora)
 		eventos = append(eventos, Evento{
+			Tipo: EventoRondaSaltada, Revision: n.Revision, Fase: n.Fase, RondaID: rondaID,
+		}, Evento{
 			Tipo: EventoRondaAbierta, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
 		})
 	} else {
 		n.Fase = FaseEsperaPregunta
 		eventos = append(eventos, Evento{
+			Tipo: EventoRondaSaltada, Revision: n.Revision, Fase: n.Fase, RondaID: rondaID,
+		}, Evento{
 			Tipo: EventoEsperaPregunta, Revision: n.Revision, Fase: n.Fase,
 		})
 	}
@@ -850,19 +1075,22 @@ func (e Estado) cerrarRonda() Transicion {
 	n.Resultado = &Resultado{
 		Pregunta: ronda.Pregunta,
 		Podio:    make([]EntradaPodio, 0),
+		votos:    copiarVotos(ronda.votos),
 	}
 	n.Ronda = nil
 	n.Fase = FaseResultado
+	n.limpiarReloj()
 	return aceptar(n, Evento{
 		Tipo: EventoRondaCerrada, Revision: n.Revision, Fase: n.Fase, RondaID: ronda.ID,
 	})
 }
 
-func (e Estado) siguiente() Transicion {
+func (e Estado) siguiente(ahora time.Time) Transicion {
 	if e.Fase == FaseResultado && !e.HayPreguntaPendiente() {
 		n := e.clonar()
 		n.Revision++
 		n.Resultado = nil
+		n.limpiarReloj()
 		n.Fase = FaseEsperaPregunta
 		return aceptar(n, Evento{
 			Tipo: EventoEsperaPregunta, Revision: n.Revision, Fase: n.Fase,
@@ -877,7 +1105,7 @@ func (e Estado) siguiente() Transicion {
 	n := e.clonar()
 	n.Revision++
 	n.Resultado = nil
-	n.abrirSiguienteRonda()
+	n.abrirSiguienteRonda(ahora)
 	return aceptar(n, Evento{
 		Tipo: EventoRondaAbierta, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
 	})
@@ -890,6 +1118,7 @@ func (e Estado) finalizar() Transicion {
 	n.Resultado = nil
 	n.colaPreferente = nil
 	n.colaBase = nil
+	n.limpiarReloj()
 	n.Fase = FaseFinalizado
 	n.Clasificacion = n.calcularClasificacion()
 	return aceptar(n, Evento{
@@ -897,7 +1126,7 @@ func (e Estado) finalizar() Transicion {
 	})
 }
 
-func (n *Estado) abrirSiguienteRonda() {
+func (n *Estado) abrirSiguienteRonda(ahora time.Time) {
 	pregunta, ok := n.consumirSiguientePregunta()
 	if !ok {
 		panic("dominio: no se puede abrir ronda sin pregunta pendiente")
@@ -918,9 +1147,14 @@ func (n *Estado) abrirSiguienteRonda() {
 		Pregunta:   pregunta,
 		Votantes:   votantes,
 		Candidatos: candidatos,
+		votos:      make(map[string]string),
 	}
 	n.Resultado = nil
+	n.limpiarReloj()
 	n.Fase = FaseTurnoAbierto
+	if n.TemporizadorS != nil {
+		n.VenceEn = ahora.Add(time.Duration(*n.TemporizadorS) * time.Second)
+	}
 }
 
 func (n Estado) calcularClasificacion() []EntradaClasificacion {
@@ -955,11 +1189,13 @@ func (e Estado) clonar() Estado {
 		ronda := *e.Ronda
 		ronda.Votantes = append([]string(nil), e.Ronda.Votantes...)
 		ronda.Candidatos = append([]string(nil), e.Ronda.Candidatos...)
+		ronda.votos = copiarVotos(e.Ronda.votos)
 		n.Ronda = &ronda
 	}
 	if e.Resultado != nil {
 		resultado := *e.Resultado
 		resultado.Podio = append([]EntradaPodio(nil), e.Resultado.Podio...)
+		resultado.votos = copiarVotos(e.Resultado.votos)
 		n.Resultado = &resultado
 	}
 	n.Clasificacion = append([]EntradaClasificacion(nil), e.Clasificacion...)
@@ -978,12 +1214,39 @@ func rechazar(e Estado, codigo CodigoError) Transicion {
 
 func comandoConocido(nombre NombreComando) bool {
 	switch nombre {
-	case ComandoIniciarPartida, ComandoAportarPregunta, ComandoSaltarPregunta,
+	case ComandoIniciarPartida, ComandoAportarPregunta, ComandoVotar,
+		ComandoCambiarVoto, ComandoPausar, ComandoReanudar, ComandoSaltarPregunta,
 		ComandoCerrarRonda, ComandoSiguiente, ComandoFinalizar:
 		return true
 	default:
 		return false
 	}
+}
+
+func permisoComando(sesion Sesion, nombre NombreComando) bool {
+	switch nombre {
+	case ComandoAportarPregunta:
+		return rolPuedeAportar(sesion.Rol)
+	case ComandoVotar, ComandoCambiarVoto:
+		return rolPuedeVotar(sesion.Rol) && sesion.EsJugadorParticipante()
+	default:
+		return sesion.EsAnfitrion()
+	}
+}
+
+func rolPuedeVotar(rol Rol) bool {
+	return rol == RolJugador || rol == RolAnfitrionJugador
+}
+
+func copiarVotos(origen map[string]string) map[string]string {
+	if origen == nil {
+		return nil
+	}
+	copia := make(map[string]string, len(origen))
+	for votante, candidato := range origen {
+		copia[votante] = candidato
+	}
+	return copia
 }
 
 func rolPuedeAportar(rol Rol) bool {
