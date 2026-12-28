@@ -20,5 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: make deps
+      - run: cd web && npx playwright install --with-deps chromium
       - if: github.event_name == 'pull_request' || hashFiles('go.mod') != ''
         run: make verify && make scenario
