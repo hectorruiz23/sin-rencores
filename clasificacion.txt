@@ -1,0 +1,30 @@
+Clasificación final (20 jugadores)
+Ganadores: Marta, María Fernanda de Vega, Pablo Alejandro Martínez
+1.º Marta — 2 aciertos
+1.º María Fernanda de Vega — 2 aciertos
+1.º Pablo Alejandro Martínez — 2 aciertos
+4.º Carla — 1 acierto
+4.º Diego — 1 acierto
+4.º Elena — 1 acierto
+4.º Fabio — 1 acierto
+4.º Gabi — 1 acierto
+4.º Hugo — 1 acierto
+4.º Irene — 1 acierto
+4.º Jaime — 1 acierto
+4.º Kira — 1 acierto
+4.º Luis — 1 acierto
+4.º Mabel — 1 acierto
+4.º Nico — 1 acierto
+4.º Olga — 1 acierto
+4.º Laura Isabela Gómez — 1 acierto
+4.º Quique — 1 acierto
+4.º Rosa — 1 acierto
+4.º Tania — 1 acierto
+
+Podio ronda 1 (empate al 25 %):
+Marta — 25 %
+María Fernanda de Vega — 25 %
+Pablo Alejandro Martínez — 25 %
+
+Pregunta larga: 193 caracteres
+Escenario: make scenario (web/e2e/visual.spec.ts)
