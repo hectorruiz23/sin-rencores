@@ -80,6 +80,9 @@ describe('Inicio', () => {
     ).toBe('true')
     for (const avatar of [zorro, gato, rana]) {
       expect(avatar.getAttribute('data-desconfianza')).toBe('true')
+    }
+    expect(zorro.querySelector('.avatar__desconfianza')).toBeNull()
+    for (const avatar of [gato, rana]) {
       expect(avatar.querySelector('.avatar__desconfianza svg path')).not.toBeNull()
     }
 

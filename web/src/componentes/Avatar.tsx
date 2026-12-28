@@ -282,7 +282,7 @@ export function Avatar({
           {reaccionActiva === 'golpe' ? <EstrellaImpacto /> : <Corazon />}
         </span>
       )}
-      {desconfianza && forma !== 'vendas' && forma !== 'alma' && (
+      {desconfianza && (forma === 'feliz' || forma === 'tirita') && (
         <span className="avatar__desconfianza">
           <MiradaDesconfianza forma={forma} esRana={limpio === 'rana'} />
         </span>

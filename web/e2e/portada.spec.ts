@@ -227,6 +227,9 @@ test('recorre la secuencia de toques en 320 px sin saltos ni desbordamiento', as
     )
     for (const id of ['zorro', 'gato', 'rana']) {
       await expect(avatar(page, id)).toHaveAttribute('data-desconfianza', 'true')
+    }
+    await expect(avatar(page, 'zorro').locator('.avatar__desconfianza')).toHaveCount(0)
+    for (const id of ['gato', 'rana']) {
       await expect(
         avatar(page, id).locator('.avatar__desconfianza svg path'),
       ).toHaveCount(1)
@@ -252,6 +255,11 @@ test('recorre la secuencia de toques en 320 px sin saltos ni desbordamiento', as
     await expect(avatar(page, 'rana')).toHaveAttribute('data-reaccion', 'golpe')
     await expect(avatar(page, 'rana')).toHaveAttribute('data-aspecto', 'ojo_morado')
     await comprobarEstable('toque 6')
+    await expect(page.locator('.avatar__desconfianza')).toHaveCount(0)
+    await page.screenshot({
+      path: path.join(DIRECTORIO_CAPTURAS, 'portada-movil-6-toques.png'),
+      animations: 'disabled',
+    })
 
     for (let toque = 7; toque <= 13; toque += 1) {
       await tocarFondo()
@@ -394,7 +402,7 @@ test('incluye los márgenes de escritorio, alterna el sonido silenciable y exclu
   }
 })
 
-test('mantiene la mirada de desconfianza y el golpe estáticos con movimiento reducido', async ({
+test('muestra el golpe estático sin cejas superpuestas con movimiento reducido', async ({
   browser,
 }) => {
   test.setTimeout(60_000)
@@ -453,7 +461,7 @@ test('mantiene la mirada de desconfianza y el golpe estáticos con movimiento re
     expect(datos.vineta.animationName).toBe('none')
     expect(datos.imagen.animationName).toBe('none')
     expect(datos.imagen.transitionDuration.split(',').every((valor) => Number.parseFloat(valor) === 0)).toBe(true)
-    expect(datos.desconfianza).toBe(1)
+    expect(datos.desconfianza).toBe(0)
     expect(datos.rana).toBe('true')
   } finally {
     await contexto.close()
