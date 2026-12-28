@@ -77,6 +77,7 @@ export type Cancelar = (identificador: unknown) => void
 
 export interface OpcionesClienteSesion extends OpcionesClienteHTTP {
   pin?: string | null
+  snapshotInicial?: Snapshot | null
   almacen?: AlmacenSesion
   WebSocket?: ConstructorWebSocket | null
   ahora?: () => number
@@ -197,6 +198,23 @@ export class ClienteSesion {
     this.esperaInicialMs = opciones.esperaInicialMs ?? 500
     this.esperaMaximaMs = opciones.esperaMaximaMs ?? 8000
     this.factorEspera = opciones.factorEspera ?? 2
+    const inicial = opciones.snapshotInicial ?? null
+    if (inicial && this.pin && inicial.sala.pin === this.pin) {
+      // La respuesta HTTP de creación, alta o reanudación ya trae un snapshot
+      // válido: se muestra de inmediato mientras el WebSocket autentica con la
+      // credencial guardada para recibir las revisiones siguientes.
+      this.snapshot = inicial
+      this.ultimaRevision = inicial.revision
+      this.desfaseServidorMs = calcularDesfaseMs(inicial, this.ahora())
+      this.estado = 'conectando'
+      this.estadoPublico = {
+        ...this.estadoPublico,
+        estado: this.estado,
+        snapshot: this.snapshot,
+        version: this.ultimaRevision,
+        desfaseServidorMs: this.desfaseServidorMs,
+      }
+    }
   }
 
   suscribir = (oyente: () => void): (() => void) => {

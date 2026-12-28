@@ -145,6 +145,48 @@ describe('protocolo compartido con los JSON de Go', () => {
     ).toThrow()
   })
 
+  it('confía en el servidor para iniciar con jugadores desconectados y para validar aportes vacíos', () => {
+    const base = altaJson.salida.cuerpo.snapshot
+    const primero = base.lobby.jugadores[0]
+    if (!primero) throw new Error('el fixture de alta debe tener jugadores')
+    const conHost = {
+      ...base,
+      tu: {
+        ...base.tu,
+        rol: 'anfitrion_jugador',
+        jugador: {
+          id: primero.id,
+          nombre: primero.nombre,
+          avatar: primero.avatar,
+        },
+        controles: {
+          iniciar: false,
+          pausar: false,
+          reanudar: false,
+          saltar: false,
+          cerrar_ronda: false,
+          siguiente: false,
+          finalizar: false,
+        },
+      },
+    }
+    // Cinco identidades en lobby pero el servidor decide que no hay tres activos.
+    expect(leerSnapshot(conHost, 'inactivos').tu.controles?.iniciar).toBe(false)
+    expect(
+      leerComando(
+        {
+          tipo: 'comando',
+          id: 'cmd-vacio',
+          nombre: 'aportar_pregunta',
+          ronda_id: null,
+          version: 1,
+          datos: { texto: '' },
+        },
+        'comando',
+      ).datos,
+    ).toEqual({ texto: '' })
+  })
+
   it('rechaza campos desconocidos, tipos incorrectos, comandos entrantes y secretos mal formados', () => {
     expect(() => leerSnapshot({ ...altaJson.salida.cuerpo.snapshot, campo_extra: 1 }, 'x')).toThrow()
     expect(() =>

@@ -223,9 +223,13 @@ func proyectarPlazo(e Estado, ahora time.Time) *PlazoSnapshot {
 		return plazo
 	}
 	if !e.VenceEn.IsZero() {
+		// El protocolo publica horas con resolución de milisegundos y
+		// restante_ms debe ser coherente con esa misma resolución.
 		vence := formatearHora(e.VenceEn)
 		plazo.VenceEn = &vence
-		restante := int(e.VenceEn.Sub(ahora).Milliseconds())
+		venceMS := e.VenceEn.UTC().Truncate(time.Millisecond)
+		ahoraMS := ahora.UTC().Truncate(time.Millisecond)
+		restante := int(venceMS.Sub(ahoraMS).Milliseconds())
 		if restante < 0 {
 			restante = 0
 		}

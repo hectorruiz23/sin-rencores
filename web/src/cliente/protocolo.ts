@@ -476,12 +476,12 @@ function controlesEsperados(snap: Snapshot): Controles {
   }
   switch (snap.fase) {
     case 'lobby':
+      // `iniciar` depende de los jugadores activos (conectados), que no se
+      // derivan de la lista del lobby: los desconectados conservan su fila.
+      // El cliente valida la forma booleana y confía en el servidor.
       return {
         ...base,
-        iniciar:
-          snap.lobby !== null &&
-          snap.lobby.jugadores.length >= 3 &&
-          snap.lobby.jugadores.length <= 20,
+        iniciar: snap.tu.controles?.iniciar ?? false,
       }
     case 'turno_abierto':
       return {
@@ -712,7 +712,9 @@ export function leerComando(valor: unknown, donde: string): Comando {
         throw new Error(`${d}: datos debe contener solo candidato_id válido`)
       }
     } else if (nombre === 'aportar_pregunta') {
-      if (Object.keys(datos).length !== 1 || typeof datos.texto !== 'string' || datos.texto.trim() === '') {
+      // La longitud y el contenido los decide el servidor (pregunta_invalida);
+      // aquí solo se valida la forma del contrato.
+      if (Object.keys(datos).length !== 1 || typeof datos.texto !== 'string') {
         throw new Error(`${d}: datos debe contener solo texto válido`)
       }
     } else if (Object.keys(datos).length !== 0) {
