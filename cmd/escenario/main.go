@@ -758,9 +758,16 @@ func main() {
 	wsHostA.recibirConfirmacion("a-final", "finalizar", 14)
 	finalHost := wsHostA.recibirSnapshot(14)
 	exigir(finalHost.Fase == dominio.FaseFinalizado && len(finalHost.Clasificacion) == 4, "final de A inesperado: %+v", finalHost)
-	exigir(finalHost.Clasificacion[0].Nombre == "Carlos" && finalHost.Clasificacion[0].Posicion == 1 && finalHost.Clasificacion[0].Aciertos == 1,
+	esperadaA := []dominio.ClasificacionSnapshot{
+		{Posicion: 1, Nombre: "Carlos", Avatar: "gato", Aciertos: 1},
+		{Posicion: 1, Nombre: "María", Avatar: "lechuza", Aciertos: 1},
+		{Posicion: 3, Nombre: "Héctor", Avatar: "zorro", Aciertos: 0},
+		{Posicion: 3, Nombre: "Pablo", Avatar: "oso", Aciertos: 0},
+	}
+	exigir(clasificacionIgual(finalHost.Clasificacion, esperadaA),
 		"clasificación final inesperada: %+v", finalHost.Clasificacion)
-	exigir(finalHost.Tu.Controles != nil && !finalHost.Tu.Controles.Siguiente && !finalHost.Tu.Controles.Finalizar, "controles encendidos en finalizado")
+	exigir(finalHost.Tu.Controles != nil && *finalHost.Tu.Controles == (dominio.ControlesSnapshot{}),
+		"controles encendidos en finalizado: %+v", finalHost.Tu.Controles)
 	for _, c := range []*clienteWS{wsCarlosA, wsMariaA, wsPabloA, wsObsA} {
 		snap := c.recibirSnapshot(14)
 		exigir(snap.Fase == dominio.FaseFinalizado && len(snap.Clasificacion) == 4, "%s no recibió la clasificación final", c.nombre)
@@ -769,6 +776,21 @@ func main() {
 		recibida, _ := json.Marshal(snap.Clasificacion)
 		exigir(bytes.Equal(esperada, recibida), "%s: clasificación final distinta por rol", c.nombre)
 	}
+
+	// Tras finalizar no se admiten comandos de juego: rechazo privado y estado
+	// intacto en la revisión 14.
+	wsHostA.enviar(comando("a-final-rechazo", "finalizar", nil, 14, nil))
+	rechazoHost := wsHostA.recibirError("partida_finalizada")
+	exigir(rechazoHost.ID != nil && *rechazoHost.ID == "a-final-rechazo" &&
+		rechazoHost.Revision != nil && *rechazoHost.Revision == 14 && !rechazoHost.Reintentable,
+		"rechazo de finalizar tras finalizar inesperado: %+v", rechazoHost)
+	wsCarlosA.enviar(comando("carlos-voto-final", "votar", "r-2", 14, map[string]any{"candidato_id": candidatos[1].ID}))
+	rechazoVoto := wsCarlosA.recibirError("partida_finalizada")
+	exigir(rechazoVoto.ID != nil && *rechazoVoto.ID == "carlos-voto-final" &&
+		rechazoVoto.Revision != nil && *rechazoVoto.Revision == 14 && !rechazoVoto.Reintentable,
+		"rechazo de voto tras finalizar inesperado: %+v", rechazoVoto)
+	exigir(httpc.reanudar(pinA, hostA.Credencial).Revision == 14,
+		"un comando tras finalizar alteró la sala")
 
 	// Sin mensajes sobrantes antes de la prueba final.
 	for _, c := range []*clienteWS{wsHostA, wsCarlosA, wsMariaA, wsPabloA, wsObsA} {

@@ -170,9 +170,24 @@ export default function App() {
     setReintento((valor) => valor + 1)
   }, [])
 
+  const salirAlInicio = useCallback(() => {
+    setSnapshot(null)
+    setRecuperando(false)
+    setErrorRestauracion(null)
+    setSalaNoEncontrada(null)
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', '/')
+    }
+    setRuta({ vista: 'inicio' })
+  }, [])
+
   if (snapshot) {
     return (
-      <Sesion pin={snapshot.sala.pin} snapshotInicial={snapshot} />
+      <Sesion
+        pin={snapshot.sala.pin}
+        snapshotInicial={snapshot}
+        onSalir={salirAlInicio}
+      />
     )
   }
 

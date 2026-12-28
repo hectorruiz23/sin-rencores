@@ -7,6 +7,7 @@ import {
   Avatar,
   BannerSinConexion,
   Boton,
+  ClasificacionFinal,
   CompositorPregunta,
   ControlesAnfitrion,
   ElementoLista,
@@ -69,12 +70,14 @@ export interface SesionProps {
   pin: string
   snapshotInicial?: Snapshot | null
   opciones?: Omit<OpcionesUseSesion, 'pin' | 'snapshotInicial'>
+  onSalir?: () => void
 }
 
 export function Sesion({
   pin,
   snapshotInicial = null,
   opciones,
+  onSalir,
 }: SesionProps) {
   const sesion = useSesion({ ...opciones, pin, snapshotInicial })
 
@@ -122,6 +125,11 @@ export function Sesion({
 
   const cerrarRonda = () => sesion.enviarComando('cerrar_ronda', {})
 
+  const salirAlInicio = () => {
+    sesion.salir()
+    onSalir?.()
+  }
+
   return (
     <VistaSesion
       snapshot={sesion.snapshot}
@@ -139,6 +147,7 @@ export function Sesion({
       onSaltar={() => sesion.enviarComando('saltar_pregunta', {})}
       onSiguiente={() => sesion.enviarComando('siguiente', {})}
       onFinalizar={() => sesion.enviarComando('finalizar', {})}
+      onSalir={salirAlInicio}
       onReintentar={sesion.reintentarAhora}
       onReconectar={sesion.reconectarAhora}
     />
@@ -161,6 +170,7 @@ export interface VistaSesionProps {
   onSaltar?: () => Promise<ResultadoComando>
   onSiguiente?: () => Promise<ResultadoComando>
   onFinalizar?: () => Promise<ResultadoComando>
+  onSalir?: () => void
   onReintentar: () => void
   onReconectar: () => void
   origen?: string
@@ -182,6 +192,7 @@ export function VistaSesion({
   onSaltar,
   onSiguiente,
   onFinalizar,
+  onSalir,
   onReintentar,
   onReconectar,
   origen,
@@ -521,23 +532,21 @@ export function VistaSesion({
       const clasificacion = snapshot.clasificacion ?? []
       return (
         <>
-          <Lista
-            titulo="Clasificación final"
-            etiqueta="Clasificación final"
-            ordenada
-            contador={`${clasificacion.length} jugadores`}
-          >
-            {clasificacion.map((entrada, indice) => (
-              <ElementoLista
-                key={`${entrada.posicion}-${entrada.nombre}-${indice}`}
-                avatar={entrada.avatar}
-                nombre={entrada.nombre}
-                detalle={`${entrada.posicion}.º · ${entrada.aciertos} aciertos`}
-              />
-            ))}
-          </Lista>
+          <ClasificacionFinal entradas={clasificacion} />
           <p className="notice">
             Sala en solo lectura. No hay más rondas ni revancha en esta sala.
+          </p>
+          <p className="final-salida">
+            <a
+              className="boton boton--secundario boton--grande"
+              href="/"
+              onClick={(evento) => {
+                evento.preventDefault()
+                onSalir?.()
+              }}
+            >
+              Salir al inicio
+            </a>
           </p>
         </>
       )

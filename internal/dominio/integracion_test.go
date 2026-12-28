@@ -693,6 +693,227 @@ func TestIntegracionAnfitrionDirectorSinVoto(t *testing.T) {
 	}
 }
 
+func TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado(t *testing.T) {
+	const (
+		q1 = "¿Quién organiza la primera quedada?"
+		q2 = "¿Quién propone el siguiente plan?"
+		q3 = "¿Quién llega más tarde?"
+		q4 = "¿Quién cierra la cuenta?"
+	)
+	p, reloj := nuevaPartidaIntegracion(t, Configuracion{
+		PIN:              "K7M2QX",
+		Modalidad:        ModalidadAnfitrionJugador,
+		TemporizadorS:    nil,
+		Anfitrion:        &Perfil{Nombre: "Héctor", Avatar: "zorro"},
+		Fuente:           FuentePropias,
+		PreguntasPropias: q1 + "\n" + q2 + "\n" + q3 + "\n" + q4,
+	})
+	for _, alta := range []SolicitudAltaJugador{
+		{Nombre: "Ana", Avatar: "gato"},
+		{Nombre: "Bruno", Avatar: "oso"},
+		{Nombre: "Carla", Avatar: "tortuga"},
+	} {
+		altaJugadorIntegracion(t, p, alta.Nombre, alta.Avatar)
+	}
+	altaObservador := p.AltaObservador()
+	if !altaObservador.Aceptada || altaObservador.Error != nil {
+		t.Fatalf("alta de observador rechazada: %+v", altaObservador.Error)
+	}
+	comprobarEventosIntegracion(t, altaObservador, EventoObservadorEntrado)
+	observadorID := ""
+	for _, s := range p.Estado().Sesiones {
+		if s.Rol == RolObservador {
+			observadorID = s.ID
+		}
+	}
+	if observadorID == "" {
+		t.Fatal("no se encontró la sesión observadora")
+	}
+	host := miembroPorNombre(t, p, "Héctor")
+
+	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
+		Nombre: ComandoIniciarPartida, SesionID: host.Sesion.ID,
+	}), EventoPartidaIniciada, EventoRondaAbierta)
+	ronda1 := p.Estado().Ronda.ID
+
+	// Alta tardía durante el turno abierto: entra en la partida, pero no es
+	// votante ni candidata de esta ronda.
+	altaJugadorIntegracion(t, p, "Daniel", "lechuza")
+	daniel := miembroPorNombre(t, p, "Daniel")
+	if p.Estado().Ronda.IncluyeVotante(daniel.Jugador.ID) || p.Estado().Ronda.IncluyeCandidato(daniel.Jugador.ID) {
+		t.Fatalf("el alta tardía entró en la ronda abierta: %+v", p.Estado().Ronda)
+	}
+	antesVotoTardio := p.Estado()
+	votoTardio := p.AplicarEn(reloj.Ahora(), Comando{
+		Nombre: ComandoVotar, SesionID: daniel.Sesion.ID, RondaID: ronda1, CandidatoID: host.Jugador.ID,
+	})
+	comprobarRechazoIntacto(t, votoTardio, antesVotoTardio, CodigoJugadorNoElegible)
+
+	ana := miembroPorNombre(t, p, "Ana")
+	bruno := miembroPorNombre(t, p, "Bruno")
+	carla := miembroPorNombre(t, p, "Carla")
+	for _, votante := range []miembroIntegracion{host, ana, bruno, carla} {
+		votarIntegracion(t, p, reloj.Ahora(), votante.Sesion.ID, ronda1, ana.Jugador.ID)
+	}
+
+	// Carla sale antes de cerrar la primera ronda; su voto y su acierto se
+	// conservan para la clasificación final.
+	comprobarEventosIntegracion(t, p.DesconectarSesionEn(reloj.Ahora(), carla.Sesion.ID), EventoSesionDesconectada)
+	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
+		Nombre: ComandoCerrarRonda, SesionID: host.Sesion.ID, RondaID: ronda1,
+	}), EventoRondaCerrada)
+	comprobarPodioIntegracion(t, p.Estado().Resultado, q1, []EntradaPodio{
+		{Nombre: "Ana", Avatar: "gato", Porcentaje: 100},
+	})
+	esperados1 := map[string]int{"Héctor": 1, "Ana": 1, "Bruno": 1, "Carla": 1, "Daniel": 0}
+	if got := aciertosIntegracion(p.Estado()); !reflect.DeepEqual(got, esperados1) {
+		t.Fatalf("aciertos tras ronda 1 = %v, esperaba %v", got, esperados1)
+	}
+
+	// Segunda ronda con Carla ausente y Daniel ya elegible. Ana, Héctor y
+	// Daniel votan a Bruno; Bruno vota a Ana: Héctor y Ana empatan en cabeza.
+	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
+		Nombre: ComandoSiguiente, SesionID: host.Sesion.ID,
+	}), EventoRondaAbierta)
+	e := p.Estado()
+	if e.Fase != FaseTurnoAbierto || e.Ronda == nil || e.Ronda.Pregunta != q2 || e.Ronda.Numero != 2 {
+		t.Fatalf("ronda 2 inesperada: %+v", e.Ronda)
+	}
+	if e.Ronda.IncluyeVotante(carla.Jugador.ID) || e.Ronda.IncluyeCandidato(carla.Jugador.ID) {
+		t.Fatal("Carla, ausente, no debe entrar en la ronda 2")
+	}
+	if !e.Ronda.IncluyeVotante(daniel.Jugador.ID) || !e.Ronda.IncluyeCandidato(daniel.Jugador.ID) {
+		t.Fatal("Daniel debe entrar en la ronda 2 tras el alta tardía")
+	}
+	ronda2 := e.Ronda.ID
+	for _, voto := range []struct {
+		votante, candidato miembroIntegracion
+	}{
+		{host, bruno},
+		{ana, bruno},
+		{daniel, bruno},
+		{bruno, ana},
+	} {
+		votarIntegracion(t, p, reloj.Ahora(), voto.votante.Sesion.ID, ronda2, voto.candidato.Jugador.ID)
+	}
+	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
+		Nombre: ComandoCerrarRonda, SesionID: host.Sesion.ID, RondaID: ronda2,
+	}), EventoRondaCerrada)
+	comprobarPodioIntegracion(t, p.Estado().Resultado, q2, []EntradaPodio{
+		{Nombre: "Bruno", Avatar: "oso", Porcentaje: 75},
+		{Nombre: "Ana", Avatar: "gato", Porcentaje: 25},
+	})
+	esperados2 := map[string]int{"Héctor": 2, "Ana": 2, "Bruno": 1, "Carla": 1, "Daniel": 1}
+	if got := aciertosIntegracion(p.Estado()); !reflect.DeepEqual(got, esperados2) {
+		t.Fatalf("aciertos tras ronda 2 = %v, esperaba %v", got, esperados2)
+	}
+
+	// Tercera ronda abierta: hay votos, pero finalizar durante la pregunta la
+	// descarta sin sumar y consume también la cola pendiente.
+	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
+		Nombre: ComandoSiguiente, SesionID: host.Sesion.ID,
+	}), EventoRondaAbierta)
+	ronda3 := p.Estado().Ronda.ID
+	if p.Estado().Ronda.Pregunta != q3 {
+		t.Fatalf("ronda 3 = %q, esperaba %q", p.Estado().Ronda.Pregunta, q3)
+	}
+	for _, votante := range []miembroIntegracion{host, ana, bruno, daniel} {
+		votarIntegracion(t, p, reloj.Ahora(), votante.Sesion.ID, ronda3, daniel.Jugador.ID)
+	}
+	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
+		Nombre: ComandoFinalizar, SesionID: host.Sesion.ID,
+	}), EventoPartidaFinalizada)
+	e = p.Estado()
+	if e.Fase != FaseFinalizado || e.Ronda != nil || e.Resultado != nil || e.HayPreguntaPendiente() {
+		t.Fatalf("estado final incorrecto: fase=%s ronda=%v resultado=%v cola=%v",
+			e.Fase, e.Ronda, e.Resultado, e.HayPreguntaPendiente())
+	}
+	if got := aciertosIntegracion(e); !reflect.DeepEqual(got, esperados2) {
+		t.Fatalf("la ronda abierta sumó aciertos: %v, esperaba %v", got, esperados2)
+	}
+
+	esperada := []EntradaClasificacion{
+		{Posicion: 1, Nombre: "Héctor", Avatar: "zorro", Aciertos: 2},
+		{Posicion: 1, Nombre: "Ana", Avatar: "gato", Aciertos: 2},
+		{Posicion: 3, Nombre: "Bruno", Avatar: "oso", Aciertos: 1},
+		{Posicion: 3, Nombre: "Carla", Avatar: "tortuga", Aciertos: 1},
+		{Posicion: 3, Nombre: "Daniel", Avatar: "lechuza", Aciertos: 1},
+	}
+	if len(e.Clasificacion) != len(esperada) {
+		t.Fatalf("clasificación = %+v, esperaba %d entradas", e.Clasificacion, len(esperada))
+	}
+	for i, quiero := range esperada {
+		got := e.Clasificacion[i]
+		if got.Posicion != quiero.Posicion || got.Nombre != quiero.Nombre ||
+			got.Avatar != quiero.Avatar || got.Aciertos != quiero.Aciertos {
+			t.Errorf("clasificación[%d] = %+v, esperaba %+v", i, got, quiero)
+		}
+	}
+
+	// Todos los roles, incluida Carla desconectada y la TV, reciben la misma
+	// clasificación; ningún otro campo de fase sobrevive.
+	esperadaSnap := make([]ClasificacionSnapshot, 0, len(esperada))
+	for _, fila := range esperada {
+		esperadaSnap = append(esperadaSnap, ClasificacionSnapshot{
+			Posicion: fila.Posicion, Nombre: fila.Nombre, Avatar: fila.Avatar, Aciertos: fila.Aciertos,
+		})
+	}
+	for _, sesionID := range []string{
+		host.Sesion.ID, ana.Sesion.ID, bruno.Sesion.ID, carla.Sesion.ID, daniel.Sesion.ID, observadorID,
+	} {
+		snap, ok := Proyectar(e, sesionID, reloj.Ahora())
+		if !ok {
+			t.Fatalf("no se pudo proyectar la sesión %q", sesionID)
+		}
+		if !reflect.DeepEqual(snap.Clasificacion, esperadaSnap) {
+			t.Errorf("clasificación de %q = %+v, esperaba %+v", sesionID, snap.Clasificacion, esperadaSnap)
+		}
+		if snap.Lobby != nil || snap.Ronda != nil || snap.Resultado != nil || snap.Plazo != nil ||
+			snap.Progreso != nil || snap.Tu.Voto != nil || snap.Tu.PuedeVotar || snap.Tu.PuedeAportar {
+			t.Errorf("snapshot final de %q con datos de otra fase o acciones: %+v", sesionID, snap)
+		}
+		if sesionID == host.Sesion.ID {
+			if snap.Tu.Controles == nil || *snap.Tu.Controles != (ControlesSnapshot{}) {
+				t.Errorf("controles del anfitrión en final = %+v", snap.Tu.Controles)
+			}
+		} else if snap.Tu.Controles != nil {
+			t.Errorf("controles ajenos al anfitrión en %q: %+v", sesionID, snap.Tu.Controles)
+		}
+		if sesionID == observadorID && snap.Tu.Jugador != nil {
+			t.Errorf("el observador conserva identidad en final: %+v", snap.Tu.Jugador)
+		}
+	}
+
+	// Tras finalizar ningún comando de juego, alta o baja altera la sala.
+	antesFinal := p.Estado()
+	comandos := []Comando{
+		{Nombre: ComandoIniciarPartida, SesionID: host.Sesion.ID},
+		{Nombre: ComandoAportarPregunta, SesionID: host.Sesion.ID, Texto: "¿Pregunta tardía?"},
+		{Nombre: ComandoVotar, SesionID: host.Sesion.ID, RondaID: ronda3, CandidatoID: ana.Jugador.ID},
+		{Nombre: ComandoCambiarVoto, SesionID: host.Sesion.ID, RondaID: ronda3, CandidatoID: ana.Jugador.ID},
+		{Nombre: ComandoPausar, SesionID: host.Sesion.ID, RondaID: ronda3},
+		{Nombre: ComandoReanudar, SesionID: host.Sesion.ID, RondaID: ronda3},
+		{Nombre: ComandoSaltarPregunta, SesionID: host.Sesion.ID, RondaID: ronda3},
+		{Nombre: ComandoCerrarRonda, SesionID: host.Sesion.ID, RondaID: ronda3},
+		{Nombre: ComandoSiguiente, SesionID: host.Sesion.ID},
+		{Nombre: ComandoFinalizar, SesionID: host.Sesion.ID},
+		{Nombre: ComandoVotar, SesionID: daniel.Sesion.ID, RondaID: ronda3, CandidatoID: ana.Jugador.ID},
+		{Nombre: ComandoAportarPregunta, SesionID: daniel.Sesion.ID, Texto: "¿Otra tardía?"},
+	}
+	for _, c := range comandos {
+		tr := p.AplicarEn(reloj.Ahora(), c)
+		comprobarRechazoIntacto(t, tr, antesFinal, CodigoPartidaFinalizada)
+	}
+	comprobarRechazoIntacto(t, p.AltaJugador(SolicitudAltaJugador{Nombre: "Tardío", Avatar: "buho"}),
+		antesFinal, CodigoPartidaFinalizada)
+	comprobarRechazoIntacto(t, p.AltaObservador(), antesFinal, CodigoPartidaFinalizada)
+	comprobarRechazoIntacto(t, p.DesconectarSesionEn(reloj.Ahora(), daniel.Sesion.ID),
+		antesFinal, CodigoPartidaFinalizada)
+	if !reflect.DeepEqual(p.Estado(), antesFinal) {
+		t.Fatal("los rechazos tras finalizar alteraron la partida")
+	}
+}
+
 func TestIntegracionDosSalasConEstadosDistintos(t *testing.T) {
 	relojA := nuevoRelojFalso()
 	relojB := nuevoRelojFalso()

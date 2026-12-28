@@ -1,6 +1,7 @@
 export * from './Avatar'
 export * from './Boton'
 export * from './Campos'
+export * from './ClasificacionFinal'
 export * from './CodigoQR'
 export * from './CompositorPregunta'
 export * from './ControlesAnfitrion'

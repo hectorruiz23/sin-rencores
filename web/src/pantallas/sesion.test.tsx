@@ -11,6 +11,7 @@ import partidasJson from '../../../testdata/partidas.json'
 import {
   leerRespuestaSesion,
   leerSnapshot,
+  type ClasificacionEntrada,
   type Rol,
   type Snapshot,
   type Tu,
@@ -1057,6 +1058,141 @@ describe('revelación del podio', () => {
     expect(screen.queryByText(/\d+ %/)).toBeNull()
   })
 })
+
+describe('clasificación final y salida', () => {
+  it('declara ganadores empatados y pinta la clasificación completa en el orden recibido', () => {
+    render(<VistaSesion {...props(finalConRol('anfitrion_jugador'))} />)
+    expect(
+      screen.getByRole('heading', { name: 'Partida finalizada' }),
+    ).toBeTruthy()
+    const region = screen.getByRole('region', { name: 'Clasificación final' })
+    expect(within(region).getByText('Clasificación final')).toBeTruthy()
+    expect(within(region).getByText('5 jugadores')).toBeTruthy()
+    expect(region.textContent).toContain('Ganadores: Héctor, María, Laura')
+    const filas = within(region)
+      .getByRole('list', { name: 'Clasificación final' })
+      .querySelectorAll('li')
+    expect(Array.from(filas).map((fila) => textoAccesible(fila))).toEqual([
+      '1.º Héctor 1 acierto',
+      '1.º María 1 acierto',
+      '1.º Laura 1 acierto',
+      '4.º Pablo 0 aciertos',
+      '4.º Carlos 0 aciertos',
+    ])
+    expect(
+      Array.from(filas).map((fila) => fila.getAttribute('data-ganador')),
+    ).toEqual(['true', 'true', 'true', null, null])
+  })
+
+  it('distingue un ganador único sin porcentajes, votos ni acciones de juego', () => {
+    const clasificacion: ClasificacionEntrada[] = [
+      { posicion: 1, nombre: 'Héctor', avatar: 'zorro', aciertos: 3 },
+      { posicion: 2, nombre: 'María', avatar: 'lechuza', aciertos: 1 },
+      { posicion: 2, nombre: 'Pablo', avatar: 'oso', aciertos: 1 },
+      { posicion: 4, nombre: 'Carla', avatar: 'tortuga', aciertos: 0 },
+    ]
+    render(
+      <VistaSesion
+        {...props(finalConRol('anfitrion_jugador', clasificacion))}
+      />,
+    )
+    const region = screen.getByRole('region', { name: 'Clasificación final' })
+    expect(region.textContent).toContain('Ganador: Héctor')
+    expect(region.textContent).not.toContain('Ganadores')
+    const filas = within(region)
+      .getByRole('list', { name: 'Clasificación final' })
+      .querySelectorAll('li')
+    expect(Array.from(filas).map((fila) => textoAccesible(fila))).toEqual([
+      '1.º Héctor 3 aciertos',
+      '2.º María 1 acierto',
+      '2.º Pablo 1 acierto',
+      '4.º Carla 0 aciertos',
+    ])
+    expect(textoAccesible(region)).not.toMatch(
+      /%|porcentaje|historial|votos individuales|premio/i,
+    )
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Aportar pregunta' }),
+    ).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Salir al inicio' }).getAttribute('href'),
+    ).toBe('/')
+  })
+
+  it('presenta la misma clasificación para los cuatro roles y sale al inicio', async () => {
+    const usuario = userEvent.setup()
+    const roles: Rol[] = [
+      'anfitrion_jugador',
+      'anfitrion_director',
+      'jugador',
+      'observador',
+    ]
+    const textos: string[] = []
+    for (const rol of roles) {
+      const vista = render(<VistaSesion {...props(finalConRol(rol))} />)
+      const region = screen.getByRole('region', {
+        name: 'Clasificación final',
+      })
+      textos.push(textoAccesible(region))
+      const lista = within(region).getByRole('list', {
+        name: 'Clasificación final',
+      })
+      expect(lista.children).toHaveLength(5)
+      expect(within(region).queryByText(/%/)).toBeNull()
+      const salir = screen.getByRole('link', { name: 'Salir al inicio' })
+      expect(salir.getAttribute('href')).toBe('/')
+      if (rol === 'observador') {
+        expect(screen.queryAllByRole('button')).toHaveLength(0)
+        expect(screen.queryByText(/Jugando como/)).toBeNull()
+        expect(screen.queryByText(/Aportar pregunta/)).toBeNull()
+        expect(
+          screen.queryByRole('region', { name: 'Controles de dirección' }),
+        ).toBeNull()
+      }
+      vista.unmount()
+    }
+    expect(new Set(textos).size).toBe(1)
+
+    const onSalir = vi.fn()
+    render(
+      <VistaSesion
+        {...props(finalConRol('anfitrion_jugador'))}
+        onSalir={onSalir}
+      />,
+    )
+    await usuario.click(screen.getByRole('link', { name: 'Salir al inicio' }))
+    expect(onSalir).toHaveBeenCalledTimes(1)
+  })
+})
+
+function finalConRol(
+  rol: Rol,
+  clasificacion: ClasificacionEntrada[] = SNAPSHOT_FINAL.clasificacion ?? [],
+): Snapshot {
+  const copia = clonar(SNAPSHOT_FINAL)
+  copia.sala.modalidad =
+    rol === 'anfitrion_director' ? 'anfitrion_director' : 'anfitrion_jugador'
+  copia.clasificacion = clasificacion
+  const propio =
+    rol === 'anfitrion_jugador'
+      ? SNAPSHOT_FINAL.tu.jugador
+      : rol === 'jugador'
+        ? { id: 'j-maria', nombre: 'María', avatar: 'lechuza' }
+        : null
+  copia.tu = {
+    rol,
+    jugador: propio,
+    voto: null,
+    puede_votar: false,
+    puede_aportar: false,
+    controles:
+      rol === 'anfitrion_jugador' || rol === 'anfitrion_director'
+        ? { ...CONTROLES_APAGADOS }
+        : null,
+  }
+  return copia
+}
 
 function dentroDePodio(filas: HTMLElement[]): string[] {
   return filas.map((fila) => textoAccesible(fila))
