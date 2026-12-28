@@ -26,6 +26,7 @@ verify: frontend
 	$(GO) build -o $(BIN) .
 
 scenario: build
+	$(GO) test -count=1 -v -run '^TestIntegracion' ./internal/dominio
 	BIN="$(BIN)" NPM="$(NPM)" ./scripts/scenario.sh
 
 clean:
