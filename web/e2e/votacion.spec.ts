@@ -439,11 +439,14 @@ test('papeleta móvil, privacidad del voto, TV con progreso agregado y cierre', 
     await expect(tv.getByText('3 de 4 han votado')).toBeVisible()
     await expect(pablo.locator('[aria-pressed="true"]')).toHaveCount(0)
 
-    // Cierre simultáneo con el último voto de Pablo.
+    // Cierre simultáneo con el último voto de Pablo. Los dos clics llevan tope:
+    // si el voto cierra la ronda antes de que salga el clic del anfitrión, su
+    // botón desaparece y, sin tope, el clic esperaría hasta agotar los 60 s de
+    // la prueba en vez de dejar que la comprobación del resultado decida.
     const botonCierre = host.getByRole('button', { name: 'Cerrar ronda' })
     const botonVotoPablo = candidato(pablo, NOMBRE_LAURA)
     const resultadosClic = await Promise.allSettled([
-      botonCierre.click(),
+      botonCierre.click({ timeout: 3000 }),
       botonVotoPablo.click({ timeout: 3000 }),
     ])
     expect(resultadosClic).toHaveLength(2)
