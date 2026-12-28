@@ -47,6 +47,7 @@ test('crea sala como anfitrión jugador con perfil, temporizador y preguntas pro
   ).toBeVisible()
   await page.getByRole('link', { name: 'Crear una sala' }).click()
   await expect(page).toHaveURL(/\/crear$/)
+  await expect(page.locator('.cabecera h1')).toHaveCSS('text-transform', 'lowercase')
   await expect(page.getByRole('radio', { name: 'Juego y dirijo' })).toBeChecked()
 
   await page.getByLabel('Nombre').fill('Héctor')

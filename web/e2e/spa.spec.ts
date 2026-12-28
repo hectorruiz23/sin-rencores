@@ -165,7 +165,7 @@ test('los tokens y el texto visible cumplen contraste WCAG', async ({
       }
       return 'rgb(17, 19, 24)'
     }
-    return Array.from(document.querySelectorAll('h1, p'))
+    return Array.from(document.querySelectorAll('h1, p, a, button'))
       .filter((elemento) => (elemento.textContent ?? '').trim().length > 0)
       .map((elemento) => ({
         texto: elemento.textContent?.trim() ?? '',
@@ -174,7 +174,7 @@ test('los tokens y el texto visible cumplen contraste WCAG', async ({
       }))
   })
 
-  expect(textos.length).toBeGreaterThanOrEqual(3)
+  expect(textos.length).toBeGreaterThanOrEqual(6)
   for (const { texto, color, fondo } of textos) {
     const ratio = contraste(fondo, color)
     expect(
