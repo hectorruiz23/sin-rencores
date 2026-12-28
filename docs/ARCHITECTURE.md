@@ -17,7 +17,19 @@ La estructura prevista separa el dominio del transporte y permite probar el jueg
 
 Dependencias siempre hacia dentro: el dominio no importa capas exteriores. Los adaptadores traducen peticiones HTTP o frames WebSocket a comandos de dominio y traducen eventos/snapshots de vuelta a JSON. Ningún campo privado se filtra por la capa de transporte porque **no existe en el mensaje que el dominio entrega al transporte**.
 
-Esta tarjeta solo documenta y ejemplifica el contrato: no implementa todavía el motor, las salas ni el transporte. `server.go` sigue sirviendo la SPA y `/healthz`; `/api` continúa fuera de la SPA.
+El dominio puro ya está implementado en `internal/dominio`: modela participantes, roles, fases y las transiciones del anfitrión. Las salas, la cola de preguntas, los plazos, la pausa, la votación, la puntuación y el transporte se incorporan en tarjetas posteriores. `server.go` sigue sirviendo la SPA y `/healthz`; `/api` continúa fuera de la SPA.
+
+## Dominio implementado
+
+`internal/dominio` es un paquete puro de biblioteca estándar (sin `net`, `os`, `log`, reloj ni ficheros). Su estado inmutable se manipula con funciones que devuelven un estado nuevo y nunca modifican el recibido:
+
+- `NuevaSala(Configuracion)` crea la sala en `lobby` con un único anfitrión (`anfitrion_jugador` o `anfitrion_director`) y `revision` inicial 1. El anfitrión jugador ocupa la primera plaza de jugador; el director solo tiene sesión de dirección.
+- `Sesion` separa `Rol` de `Participacion`: el anfitrión director y los observadores no ocupan plaza, no son candidatos ni votantes y no figuran en la clasificación final. El observador se admite en cualquier fase activa, sin perfil, y se rechaza en `finalizado`.
+- `AltaJugador(SolicitudAltaJugador)` normaliza el nombre (recorta extremos, colapsa espacios interiores, 1–24 caracteres sin controles), rechaza duplicados normalizados sin distinguir mayúsculas y valida el avatar `[a-z0-9_-]{1,32}`. El alta se rechaza con `sala_llena` al superar 20 jugadores; un alta tardía empieza con 0 aciertos y queda fuera de la ronda congelada en curso.
+- `DesconectarSesion` conserva la identidad, los aciertos y la presencia en la clasificación final, pero deja de contar como jugador activo. Se puede esperar a que entren o vuelvan jugadores o finalizar cuando quedan menos de 3 activos.
+- `Aplicar(Comando)` admite solo comandos de dirección (`iniciar_partida`, `saltar_pregunta`, `cerrar_ronda` en ronda ilimitada, `siguiente` y `finalizar`) con `ronda_id` coherente. Al abrir cada ronda se congelan `Votantes` y `Candidatos` con los jugadores conectados en ese momento; cada comando aceptado incrementa `revision` exactamente en uno y los rechazos no alteran el estado. La validación sigue el orden forma, sesión/permiso, fase/final, ronda y condiciones de dominio.
+- Los IDs (`s-N`, `j-N`, `r-N`) son estables y secuenciales dentro de la sala; nunca se derivan del nombre ni se reutilizan. `Resultado` y `Aciertos` quedan preparados para las tarjetas de votación y puntuación; en esta tarjeta el cierre manual produce un podio vacío y la clasificación final ordena por aciertos descendentes con empates en la misma posición y orden de entrada.
+- La clasificación final es terminal: tras `finalizado` se rechazan comandos, altas y desconexiones con `partida_finalizada`.
 
 ## Motor Go sin red
 

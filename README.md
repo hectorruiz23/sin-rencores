@@ -1,6 +1,6 @@
 # Sin Rencores
 
-Juego presencial de votación anónima para móvil y televisión. Go sirve la aplicación y los recursos compilados desde un único ejecutable; la interfaz es una SPA de React y TypeScript dentro de `web/`. Las salas son efímeras. El alcance y las reglas están en [docs/PRODUCT.md](docs/PRODUCT.md) y [docs/GAME_RULES.md](docs/GAME_RULES.md); la arquitectura y el contrato de mensajes, en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/PROTOCOL.md](docs/PROTOCOL.md); los ejemplos compartidos, en [testdata/partidas.json](testdata/partidas.json) y [testdata/protocol/alta.json](testdata/protocol/alta.json) (y el resto de casos de `testdata/protocol/`). Todavía no hay lógica de juego ni transporte de salas.
+Juego presencial de votación anónima para móvil y televisión. Go sirve la aplicación y los recursos compilados desde un único ejecutable; la interfaz es una SPA de React y TypeScript dentro de `web/`. Las salas son efímeras. El alcance y las reglas están en [docs/PRODUCT.md](docs/PRODUCT.md) y [docs/GAME_RULES.md](docs/GAME_RULES.md); la arquitectura y el contrato de mensajes, en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/PROTOCOL.md](docs/PROTOCOL.md); los ejemplos compartidos, en [testdata/partidas.json](testdata/partidas.json) y [testdata/protocol/alta.json](testdata/protocol/alta.json) (y el resto de casos de `testdata/protocol/`). El dominio puro de `internal/dominio` ya modela participantes, roles, fases y transiciones del anfitrión; las salas, la cola de preguntas, la votación, la puntuación y el transporte se añaden en tarjetas posteriores.
 
 ## Requisitos
 
@@ -41,7 +41,7 @@ make verify
 make scenario
 ```
 
-- `make verify`: instala con `npm ci`, compila el frontend con Vite antes de incrustarlo con `go:embed`, ejecuta Vitest (que valida `testdata/partidas.json` y los siete casos de `testdata/protocol/` desde TypeScript), comprueba tipos con TypeScript estricto (`tsc --noEmit`), pasa `go test -race ./...` (que valida `testdata/partidas.json`, `testdata/protocol/` y los enlaces de la documentación desde Go) y genera `build/sin-rencores`.
+- `make verify`: instala con `npm ci`, compila el frontend con Vite antes de incrustarlo con `go:embed`, ejecuta Vitest (que valida `testdata/partidas.json` y los siete casos de `testdata/protocol/` desde TypeScript), comprueba tipos con TypeScript estricto (`tsc --noEmit`), pasa `go test -race ./...` (que ejecuta las pruebas tabulares del dominio en `internal/dominio` y valida `testdata/partidas.json`, `testdata/protocol/` y los enlaces de la documentación desde Go) y genera `build/sin-rencores`.
 - `make scenario`: construye lo necesario si hace falta, arranca `build/sin-rencores` en un puerto efímero, comprueba `/healthz`, el HTML de la SPA, un recurso real del build, una ruta profunda, que `/api` no se captura, y termina el proceso al acabar. Falla con código distinto de cero ante cualquier regresión.
 
 `build/`, `web/dist/` y `web/node_modules/` son artefactos ignorados por git.
@@ -50,6 +50,7 @@ make scenario
 
 - `main.go`: arranque del servidor HTTP, `-addr`, apagado ordenado e incrustación de `web/dist`.
 - `server.go`: rutas, `/healthz`, estáticos y caída a `index.html` para la SPA.
+- `internal/dominio/`: motor puro sin red ni reloj con participantes, roles, participación, fases y transiciones del anfitrión; `dominio_test.go` cubre permisos, límites, observadores, ambas modalidades de anfitrión, altas tardías, bajas entre rondas, final terminal y comandos inválidos sin cambios de estado.
 - `docs/PRODUCT.md`: alcance, roles, exclusiones, ciclo de vida y valores iniciales revisables.
 - `docs/GAME_RULES.md`: reglas detalladas, tabla de fases y acciones por rol y salidas esperadas.
 - `docs/ARCHITECTURE.md`: motor Go sin red, una cola de eventos por sala, reloj inyectable, proyecciones por rol y privacidad.
