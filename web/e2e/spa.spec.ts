@@ -234,3 +234,14 @@ test('respeta prefers-reduced-motion y conserva movimiento sin la preferencia', 
   ).toBe(true)
   expect(normal.barraTransicion).not.toBe('0s')
 })
+
+test('el favicon se carga como SVG desde un enlace de sala', async ({ page }) => {
+  await page.goto('/j/K7M2QX')
+  const icono = page.locator('link[rel="icon"]')
+  await expect(icono).toHaveAttribute('type', 'image/svg+xml')
+  const url = await icono.evaluate((link: HTMLLinkElement) => link.href)
+  const respuesta = await page.request.get(url)
+  expect(respuesta.ok()).toBe(true)
+  expect(respuesta.headers()['content-type']).toContain('image/svg+xml')
+  expect(await respuesta.text()).toContain('<svg')
+})
