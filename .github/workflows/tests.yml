@@ -1,0 +1,24 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: test -s AGENTS.md
+      - uses: actions/setup-go@v5
+        if: github.event_name == 'pull_request' || hashFiles('go.mod') != ''
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: github.event_name == 'pull_request' || hashFiles('go.mod') != ''
+        run: make verify && make scenario
