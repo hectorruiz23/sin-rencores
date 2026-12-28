@@ -1072,6 +1072,121 @@ select {
   text-align: center;
 }
 
+/* Clasificación final */
+
+.clasificacion-final {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.clasificacion-final__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.clasificacion-final__titulo {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.clasificacion-final__contador {
+  color: var(--texto-secundario);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.clasificacion-final__ganadores {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--acento);
+  border-radius: var(--radio);
+  background-color: var(--superficie);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.clasificacion-final__ganadores strong {
+  color: var(--acento);
+}
+
+.clasificacion-final__desplazamiento {
+  max-height: min(26rem, 55vh);
+  overflow-y: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background-color: var(--superficie);
+}
+
+.clasificacion-final__lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clasificacion-final__fila {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--superficie-elevada);
+}
+
+.clasificacion-final__fila:last-child {
+  border-bottom: none;
+}
+
+.clasificacion-final__fila--ganador {
+  background-color: var(--superficie-elevada);
+  box-shadow: inset 4px 0 0 var(--acento);
+}
+
+.clasificacion-final__posicion {
+  min-width: 2.5rem;
+  color: var(--texto-secundario);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.clasificacion-final__avatar {
+  flex: 0 0 auto;
+}
+
+.clasificacion-final__nombre {
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.clasificacion-final__aciertos {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.final-salida {
+  margin: 0;
+}
+
 /* Televisión y pantallas grandes (referencia 1920×1080) */
 
 @media (min-width: 1024px) {
@@ -1285,6 +1400,43 @@ select {
     font-size: 28px;
   }
 
+  .clasificacion-final__titulo {
+    font-size: 36px;
+  }
+
+  .clasificacion-final__contador {
+    font-size: 24px;
+  }
+
+  .clasificacion-final__ganadores {
+    padding: 1rem 1.5rem;
+    font-size: 30px;
+  }
+
+  .clasificacion-final__desplazamiento {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .clasificacion-final__lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--filas-clasificacion, 10), auto);
+    grid-auto-flow: column;
+    column-gap: 16px;
+  }
+
+  .clasificacion-final__fila {
+    min-height: 72px;
+    padding: 0.75rem 1rem;
+  }
+
+  .clasificacion-final__posicion,
+  .clasificacion-final__nombre,
+  .clasificacion-final__aciertos {
+    font-size: 30px;
+  }
+
   .ronda-numero {
     font-size: 28px;
   }
@@ -1325,7 +1477,9 @@ select {
   .sala-datos,
   .podio__lista,
   .podio__entrada,
-  .podio__vacio {
+  .podio__vacio,
+  .clasificacion-final__ganadores,
+  .clasificacion-final__desplazamiento {
     border-color: ButtonText;
   }
 }
