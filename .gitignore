@@ -1,0 +1,9 @@
+# Artefactos de compilación
+/build/
+/web/dist/
+
+# Dependencias y cachés del frontend
+/web/node_modules/
+/web/coverage/
+/web/.vite/
+npm-debug.log*
