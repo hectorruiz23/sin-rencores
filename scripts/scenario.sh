@@ -2,8 +2,10 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+repo_dir="$(pwd -P)"
 
 BIN="${BIN:-build/sin-rencores}"
+NPM="${NPM:-npm}"
 if [[ ! -x "$BIN" ]]; then
   echo "scenario: no existe el binario $BIN; ejecuta make build" >&2
   exit 1
@@ -90,6 +92,13 @@ if grep -q 'id="root"' "$workdir/api.json"; then
   fail "GET /api/salas devolvió la SPA en vez de 404"
 fi
 
+if ! (cd web && \
+  PLAYWRIGHT_BASE_URL="$base_url" \
+  PLAYWRIGHT_OUTPUT_DIR="$repo_dir/build/capturas" \
+  "$NPM" run test:e2e); then
+  fail "el recorrido Playwright falló contra el binario real; instala Chromium con: (cd web && npx playwright install --with-deps chromium)"
+fi
+
 kill -TERM "$server_pid"
 for _ in $(seq 1 100); do
   kill -0 "$server_pid" 2>/dev/null || break
@@ -101,4 +110,4 @@ fi
 wait "$server_pid" 2>/dev/null || true
 server_pid=""
 
-echo "scenario OK: health, HTML, recurso real, ruta profunda y /api fuera de la SPA"
+echo "scenario OK: health, HTML, recurso real, ruta profunda, /api fuera de la SPA y SPA real en Chromium (móvil y TV)"

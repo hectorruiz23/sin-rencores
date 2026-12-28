@@ -26,7 +26,7 @@ verify: frontend
 	$(GO) build -o $(BIN) .
 
 scenario: build
-	BIN="$(BIN)" ./scripts/scenario.sh
+	BIN="$(BIN)" NPM="$(NPM)" ./scripts/scenario.sh
 
 clean:
 	rm -rf build web/dist web/node_modules
