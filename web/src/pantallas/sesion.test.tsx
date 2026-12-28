@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import altaJson from '../../../testdata/protocol/alta.json'
@@ -478,5 +478,244 @@ describe('papeleta móvil, progreso agregado y TV', () => {
         .querySelector('button[aria-pressed="true"]'),
     ).toBeNull()
     expect(screen.queryByText(/Tu voto/)).toBeNull()
+  })
+})
+
+
+function resultadoOk(snapshot: Snapshot) {
+  return {
+    ok: true as const,
+    confirmacion: null,
+    revision: snapshot.revision + 1,
+  }
+}
+
+function hostTurno(
+  controles: Partial<NonNullable<Tu['controles']>> = {},
+  overrides: Partial<Snapshot> = {},
+): Snapshot {
+  return turnoJugador(
+    {
+      ...overrides,
+      sala: {
+        ...SNAPSHOT_TURNO.sala,
+        modalidad: 'anfitrion_jugador',
+        temporizador_s: 30,
+      },
+    },
+    {
+      rol: 'anfitrion_jugador',
+      jugador: { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro' },
+      puede_votar: true,
+      puede_aportar: true,
+      controles: { ...CONTROLES_APAGADOS, ...controles },
+    },
+  )
+}
+
+describe('controles de dirección del anfitrión', () => {
+  it('pausa sin tapar la papeleta y agrupa las acciones secundarias en Más opciones', async () => {
+    const usuario = userEvent.setup()
+    const snapshot = hostTurno({ pausar: true, saltar: true, finalizar: true })
+    const onPausar = vi.fn(async () => resultadoOk(snapshot))
+    const vista = render(
+      <VistaSesion {...props(snapshot)} onPausar={onPausar} />,
+    )
+
+    expect(screen.getByRole('group', { name: 'Elige a una persona' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Pausar' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Cerrar ronda' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Saltar pregunta' })).toBeNull()
+
+    await usuario.click(screen.getByRole('button', { name: 'Pausar' }))
+    expect(onPausar).toHaveBeenCalledTimes(1)
+
+    await usuario.click(screen.getByRole('button', { name: 'Más opciones' }))
+    const hoja = screen.getByRole('region', { name: 'Más opciones' })
+    expect(within(hoja).getByRole('button', { name: 'Saltar pregunta' })).toBeTruthy()
+    expect(within(hoja).getByRole('button', { name: 'Finalizar partida' })).toBeTruthy()
+    vista.unmount()
+
+    const invitado = turnoJugador(
+      {},
+      {
+        rol: 'jugador',
+        jugador: { id: 'j-carlos', nombre: 'Carlos', avatar: 'gato' },
+        controles: null,
+      },
+    )
+    render(<VistaSesion {...props(invitado)} />)
+    for (const nombre of [
+      'Pausar',
+      'Reanudar',
+      'Cerrar ronda',
+      'Más opciones',
+      'Saltar pregunta',
+      'Siguiente',
+      'Finalizar',
+      'Finalizar partida',
+    ]) {
+      expect(screen.queryByRole('button', { name: nombre })).toBeNull()
+    }
+  })
+
+  it('en pausa ofrece Reanudar y conserva el voto propio', async () => {
+    const usuario = userEvent.setup()
+    const snapshot = hostTurno(
+      { reanudar: true, saltar: true, finalizar: true },
+      {
+        fase: 'pausa',
+        pausa: { activa: true, desde: '2026-11-18T18:00:20.000Z' },
+        plazo: { tipo: 'temporizado', vence_en: null, restante_ms: 7000 },
+      },
+    )
+    snapshot.tu.voto = { ronda_id: 'r-1', candidato_id: 'j-maria' }
+    snapshot.tu.puede_votar = false
+    const onReanudar = vi.fn(async () => resultadoOk(snapshot))
+    render(
+      <VistaSesion
+        {...props(snapshot)}
+        restanteMs={7000}
+        congelado
+        onReanudar={onReanudar}
+      />,
+    )
+    expect(screen.getByText('Tu voto guardado: María (privado)')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Pausar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cerrar ronda' })).toBeNull()
+    await usuario.click(screen.getByRole('button', { name: 'Reanudar' }))
+    expect(onReanudar).toHaveBeenCalledTimes(1)
+  })
+
+  it('saltar pregunta pide confirmación y Cancelar no envía el comando', async () => {
+    const usuario = userEvent.setup()
+    const snapshot = hostTurno({ pausar: true, saltar: true, finalizar: true })
+    const onSaltar = vi.fn(async () => resultadoOk(snapshot))
+    render(<VistaSesion {...props(snapshot)} onSaltar={onSaltar} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Más opciones' }))
+    await usuario.click(screen.getByRole('button', { name: 'Saltar pregunta' }))
+    const dialogo = screen.getByRole('dialog', { name: '¿Saltar esta pregunta?' })
+    expect(dialogo.textContent).toContain(
+      'La ronda actual se descartará sin puntos ni podio y la pregunta no volverá a la cola.',
+    )
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(onSaltar).not.toHaveBeenCalled()
+
+    await usuario.click(screen.getByRole('button', { name: 'Más opciones' }))
+    await usuario.click(screen.getByRole('button', { name: 'Saltar pregunta' }))
+    const segundo = screen.getByRole('dialog', { name: '¿Saltar esta pregunta?' })
+    await usuario.click(within(segundo).getByRole('button', { name: 'Saltar pregunta' }))
+    await waitFor(() => expect(onSaltar).toHaveBeenCalledTimes(1))
+  })
+
+  it('finalizar pide confirmación con texto por fase y Cancelar no cambia nada', async () => {
+    const usuario = userEvent.setup()
+    const turno = hostTurno({ pausar: true, saltar: true, finalizar: true })
+    const onFinalizar = vi.fn(async () => resultadoOk(turno))
+    const vista = render(
+      <VistaSesion {...props(turno)} onFinalizar={onFinalizar} />,
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Más opciones' }))
+    await usuario.click(screen.getByRole('button', { name: 'Finalizar partida' }))
+    let dialogo = screen.getByRole('dialog', { name: '¿Finalizar la partida?' })
+    expect(dialogo.textContent).toContain(
+      'La ronda actual se descartará sin puntos ni podio',
+    )
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(onFinalizar).not.toHaveBeenCalled()
+    vista.unmount()
+
+    const resultado = hostTurno(
+      { siguiente: true, finalizar: true },
+      {
+        fase: 'resultado',
+        resultado: {
+          pregunta: '¿Quién organiza el plan?',
+          podio: [{ nombre: 'Ana', avatar: 'gato', porcentaje: 50 }],
+        },
+        ronda: null,
+        plazo: null,
+        progreso: null,
+        pausa: { activa: false, desde: null },
+      },
+    )
+    resultado.tu.voto = null
+    const onSiguiente = vi.fn(async () => resultadoOk(resultado))
+    const onFinalizarResultado = vi.fn(async () => resultadoOk(resultado))
+    const vistaResultado = render(
+      <VistaSesion
+        {...props(resultado)}
+        onSiguiente={onSiguiente}
+        onFinalizar={onFinalizarResultado}
+      />,
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(onSiguiente).toHaveBeenCalledTimes(1)
+    await usuario.click(screen.getByRole('button', { name: 'Finalizar' }))
+    dialogo = screen.getByRole('dialog', { name: '¿Finalizar la partida?' })
+    expect(dialogo.textContent).toContain(
+      'Se conservarán los puntos de las rondas cerradas, incluida esta.',
+    )
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(onFinalizarResultado).not.toHaveBeenCalled()
+    vistaResultado.unmount()
+
+    const espera = esperaHost()
+    const onFinalizarEspera = vi.fn(async () => resultadoOk(espera))
+    const vistaEspera = render(
+      <VistaSesion
+        {...props(espera)}
+        onFinalizar={onFinalizarEspera}
+        onSiguiente={vi.fn(async () => resultadoOk(espera))}
+      />,
+    )
+    expect(
+      screen.getByText(/Para continuar hacen falta al menos 3 jugadores activos y una pregunta disponible/),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Siguiente' })).toBeNull()
+    await usuario.click(screen.getByRole('button', { name: 'Finalizar' }))
+    dialogo = screen.getByRole('dialog', { name: '¿Finalizar la partida?' })
+    expect(dialogo.textContent).toContain(
+      'No hay una ronda abierta; se conservarán los puntos de las rondas cerradas.',
+    )
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    vistaEspera.rerender(
+      <VistaSesion
+        {...props({
+          ...espera,
+          tu: {
+            ...espera.tu,
+            controles: { ...CONTROLES_APAGADOS, siguiente: true, finalizar: true },
+          },
+        })}
+        onFinalizar={onFinalizarEspera}
+        onSiguiente={vi.fn(async () => resultadoOk(espera))}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeTruthy()
+    expect(screen.getByText(/Pulsa «Siguiente» para continuar/)).toBeTruthy()
+    expect(onFinalizarEspera).not.toHaveBeenCalled()
+  })
+
+  it('tras un corte muestra Reintentar ahora y deshabilita los controles', async () => {
+    const usuario = userEvent.setup()
+    const snapshot = hostTurno({ pausar: true, saltar: true, finalizar: true })
+    const onReintentar = vi.fn()
+    render(
+      <VistaSesion
+        {...props(snapshot)}
+        estado="desconectado"
+        onReintentar={onReintentar}
+      />,
+    )
+    expect(screen.getByText('Sin conexión. Reconectando…')).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Pausar' }).hasAttribute('disabled'),
+    ).toBe(true)
+    await usuario.click(screen.getByRole('button', { name: 'Reintentar ahora' }))
+    expect(onReintentar).toHaveBeenCalledTimes(1)
   })
 })

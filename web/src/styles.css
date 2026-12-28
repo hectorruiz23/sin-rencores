@@ -1316,6 +1316,38 @@ select {
   gap: 0.75rem;
 }
 
+.barra-direccion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background-color: var(--superficie);
+}
+
+.barra-direccion__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.barra-direccion__acciones .boton {
+  flex: 1 1 8rem;
+}
+
+.hoja-mas-opciones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--borde);
+}
+
+.hoja-mas-opciones .boton {
+  width: 100%;
+}
+
 .progreso-votos {
   display: flex;
   flex-direction: column;
