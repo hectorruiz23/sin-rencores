@@ -231,4 +231,4 @@ fi
 wait "$server_pid" 2>/dev/null || true
 server_pid=""
 
-echo "scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), /api fuera de la SPA y SPA real en Chromium (móvil y TV)"
+echo "scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), /api fuera de la SPA y SPA real en Chromium (móvil y TV, creación con ambas modalidades, alta por PIN y enlace tras refrescar, observador sin perfil y errores con datos conservados)"

@@ -1,5 +1,6 @@
 export * from './Avatar'
 export * from './Boton'
+export * from './Campos'
 export * from './Dialogo'
 export * from './Estados'
 export * from './Lista'
