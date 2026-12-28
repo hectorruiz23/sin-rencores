@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "resultado",
-  "descripcion": "Cierre manual de la ronda 1 en una sala con temporizador ilimitado. Los cinco votos coinciden con el ejemplo_base de testdata/partidas.json. El snapshot de resultado contiene solo la pregunta y el podio público de hasta tres entradas con nombre, avatar y porcentaje; progreso es null y no incluye votos individuales, recuentos, distribución completa, autores, puntos ni clasificación.",
+  "descripcion": "Cierre manual de la ronda 1 en una sala con temporizador ilimitado. Los cinco votos coinciden con el ejemplo_base de testdata/partidas.json. El snapshot de resultado contiene ronda_id, la pregunta y el podio público de hasta tres entradas con nombre, avatar, porcentaje, aspecto y reaccion (ninguna porque la pregunta de catálogo es neutra); progreso es null y no incluye votos individuales, recuentos, distribución completa, autores, puntos ni clasificación.",
   "entrada": {
     "transporte": "ws",
     "ruta": "/api/salas/K7M2QX/ws",
@@ -43,22 +43,29 @@
         "lobby": null,
         "ronda": null,
         "resultado": {
+          "ronda_id": "r-1",
           "pregunta": "¿Quién es más probable que organice el plan del fin de semana?",
           "podio": [
             {
               "nombre": "María",
               "avatar": "lechuza",
-              "porcentaje": 60
+              "porcentaje": 60,
+              "aspecto": "feliz",
+              "reaccion": "ninguna"
             },
             {
               "nombre": "Héctor",
               "avatar": "zorro",
-              "porcentaje": 20
+              "porcentaje": 20,
+              "aspecto": "feliz",
+              "reaccion": "ninguna"
             },
             {
               "nombre": "Pablo",
               "avatar": "oso",
-              "porcentaje": 20
+              "porcentaje": 20,
+              "aspecto": "feliz",
+              "reaccion": "ninguna"
             }
           ]
         },
@@ -68,7 +75,8 @@
           "jugador": {
             "id": "j-hector",
             "nombre": "Héctor",
-            "avatar": "zorro"
+            "avatar": "zorro",
+            "aspecto": "feliz"
           },
           "voto": null,
           "puede_votar": false,

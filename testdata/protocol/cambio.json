@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "cambio",
-  "descripcion": "Cambio del voto ya emitido por Laura en la misma ronda: cambiar_voto sustituye su voto anterior por Pablo. Solo Laura recibe la confirmación y su snapshot con el nuevo tu.voto; el progreso agregado sigue en 1 de 5 (un cambio no duplica votos) y nadie más recibe su elección. No se duplican puntos.",
+  "descripcion": "Cambio del voto ya emitido por Laura en la misma ronda: cambiar_voto sustituye su voto anterior por Pablo. Solo Laura recibe la confirmación y su snapshot con el nuevo tu.voto; el progreso agregado sigue en 1 de 5 (un cambio no duplica votos), el aspecto feliz se conserva sin anticipar reacciones y nadie más recibe su elección. No se duplican puntos.",
   "entrada": {
     "transporte": "ws",
     "ruta": "/api/salas/K7M2QX/ws",
@@ -58,27 +58,32 @@
             {
               "id": "j-hector",
               "nombre": "Héctor",
-              "avatar": "zorro"
+              "avatar": "zorro",
+              "aspecto": "feliz"
             },
             {
               "id": "j-maria",
               "nombre": "María",
-              "avatar": "lechuza"
+              "avatar": "lechuza",
+              "aspecto": "feliz"
             },
             {
               "id": "j-pablo",
               "nombre": "Pablo",
-              "avatar": "oso"
+              "avatar": "oso",
+              "aspecto": "feliz"
             },
             {
               "id": "j-laura",
               "nombre": "Laura",
-              "avatar": "tortuga"
+              "avatar": "tortuga",
+              "aspecto": "feliz"
             },
             {
               "id": "j-carlos",
               "nombre": "Carlos",
-              "avatar": "gato"
+              "avatar": "gato",
+              "aspecto": "feliz"
             }
           ]
         },
@@ -89,7 +94,8 @@
           "jugador": {
             "id": "j-laura",
             "nombre": "Laura",
-            "avatar": "tortuga"
+            "avatar": "tortuga",
+            "aspecto": "feliz"
           },
           "voto": {
             "ronda_id": "r-1",

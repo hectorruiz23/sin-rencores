@@ -677,6 +677,9 @@ func TestEntradasMalformadasYExcesivas(t *testing.T) {
 			{"null", `null`, "formato_invalido"},
 			{"string", `"x"`, "formato_invalido"},
 			{"campo desconocido", `{"modalidad":"anfitrion_director","extra":1}`, "formato_invalido"},
+			{"etiqueta de aspecto del cliente", `{"modalidad":"anfitrion_director","aspecto":"feliz"}`, "formato_invalido"},
+			{"etiqueta de reacción del cliente", `{"modalidad":"anfitrion_director","reaccion":"palazo"}`, "formato_invalido"},
+			{"tono de pregunta del cliente", `{"modalidad":"anfitrion_director","tono":"pulla"}`, "formato_invalido"},
 			{"modalidad tipo", `{"modalidad":1}`, "formato_invalido"},
 			{"modalidad ausente", `{}`, "formato_invalido"},
 			{"modalidad inválida", `{"modalidad":"otra"}`, "entrada_invalida"},
@@ -744,6 +747,8 @@ func TestEntradasMalformadasYExcesivas(t *testing.T) {
 			`{"nombre":1,"avatar":"gato"}`,
 			`{"nombre":"A","avatar":1}`,
 			`{"nombre":"A","avatar":"gato","extra":1}`,
+			`{"nombre":"A","avatar":"gato","aspecto":"tirita"}`,
+			`{"nombre":"A","avatar":"gato","reaccion":"curacion"}`,
 			`{"nombre":null,"avatar":"gato"}`,
 		}
 		for _, cuerpo := range casosFormato {

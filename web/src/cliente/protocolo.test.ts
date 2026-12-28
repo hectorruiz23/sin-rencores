@@ -158,6 +158,7 @@ describe('protocolo compartido con los JSON de Go', () => {
           id: primero.id,
           nombre: primero.nombre,
           avatar: primero.avatar,
+          aspecto: primero.aspecto,
         },
         controles: {
           iniciar: false,
@@ -214,6 +215,96 @@ describe('protocolo compartido con los JSON de Go', () => {
       leerSnapshot(
         { ...altaJson.salida.cuerpo.snapshot, progreso: { emitidos: 0, total: 1 } },
         'progreso-en-lobby',
+      ),
+    ).toThrow()
+  })
+
+  it('valida aspecto y reacción cerrados sin admitir etiquetas ni cifras del cliente', () => {
+    const base = resultadoJson.salida.mensajes[1]
+    if (!base || base.tipo !== 'snapshot') throw new Error('falta snapshot de resultado')
+    const resultadoBase = base.resultado
+    if (!resultadoBase) throw new Error('falta resultado en el fixture')
+    const conPalazo = {
+      ...base,
+      resultado: {
+        ...resultadoBase,
+        ronda_id: 'r-7',
+        podio: resultadoBase.podio.map((entrada, indice) => ({
+          ...entrada,
+          aspecto: indice === 0 ? 'tirita' : 'feliz',
+          reaccion: indice === 0 ? 'palazo' : 'ninguna',
+        })),
+      },
+    }
+    expect(leerSnapshot(conPalazo, 'palazo').resultado?.podio[0]).toEqual({
+      nombre: 'María',
+      avatar: 'lechuza',
+      porcentaje: 60,
+      aspecto: 'tirita',
+      reaccion: 'palazo',
+    })
+    const conCuracion = {
+      ...base,
+      resultado: {
+        ...resultadoBase,
+        podio: resultadoBase.podio.map((entrada) => ({
+          ...entrada,
+          reaccion: 'curacion',
+        })),
+      },
+    }
+    expect(leerSnapshot(conCuracion, 'curacion').resultado?.podio[0]?.reaccion).toBe('curacion')
+    expect(() =>
+      leerSnapshot(
+        {
+          ...base,
+          resultado: {
+            ...resultadoBase,
+            podio: [{ ...resultadoBase.podio[0], reaccion: 'empujon' }],
+          },
+        },
+        'reaccion-invalida',
+      ),
+    ).toThrow()
+    expect(() =>
+      leerSnapshot(
+        {
+          ...base,
+          resultado: {
+            ...resultadoBase,
+            podio: [{ ...resultadoBase.podio[0], aspecto: 'roto' }],
+          },
+        },
+        'aspecto-invalido',
+      ),
+    ).toThrow()
+    expect(() =>
+      leerSnapshot(
+        {
+          ...base,
+          resultado: {
+            ...resultadoBase,
+            podio: [{ ...resultadoBase.podio[0], ego: 30 }],
+          },
+        },
+        'ego-numerico',
+      ),
+    ).toThrow()
+    const turno = votoJson.salida.mensajes[1]
+    if (!turno || turno.tipo !== 'snapshot' || !turno.ronda) {
+      throw new Error('falta snapshot de voto')
+    }
+    const rondaBase = turno.ronda
+    expect(() =>
+      leerSnapshot(
+        {
+          ...turno,
+          ronda: {
+            ...rondaBase,
+            candidatos: [{ ...rondaBase.candidatos[0], reaccion: 'palazo' }],
+          },
+        },
+        'reaccion-anticipada',
       ),
     ).toThrow()
   })

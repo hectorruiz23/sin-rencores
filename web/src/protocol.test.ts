@@ -80,6 +80,11 @@ const PROHIBIDAS = [
   'token',
   'pendientes',
   'siguiente_pregunta',
+  'ego',
+  'dano',
+  'daño',
+  'delta',
+  'deltas',
 ]
 
 function clavesEn(valor: unknown): string[] {
@@ -178,7 +183,12 @@ describe('testdata/protocol', () => {
       expect(snapshot.tu.controles).toBeNull()
       expect(snapshot.progreso).toEqual({ emitidos: 1, total: 5 })
       expect(snapshot.ronda?.candidatos.some((c) => c.id === candidato)).toBe(true)
-      sinClavesProhibidas(fixture.salida, `${caso}.salida`)
+      sinClavesProhibidas(fixture.salida, `${caso}.salida`, [
+        ...PROHIBIDAS,
+        'reaccion',
+      ])
+      expect(JSON.stringify(fixture.salida)).not.toContain('palazo')
+      expect(JSON.stringify(fixture.salida)).not.toContain('curacion')
       expect(JSON.stringify(fixture.salida)).not.toContain('sr_')
     }
   })
@@ -212,7 +222,12 @@ describe('testdata/protocol', () => {
       siguiente: false,
       finalizar: true,
     })
-    sinClavesProhibidas(fixture.salida, 'pausa.salida')
+    sinClavesProhibidas(fixture.salida, 'pausa.salida', [
+      ...PROHIBIDAS,
+      'reaccion',
+    ])
+    expect(JSON.stringify(fixture.salida)).not.toContain('palazo')
+    expect(JSON.stringify(fixture.salida)).not.toContain('curacion')
     expect(JSON.stringify(fixture.salida)).not.toContain('sr_')
   })
 
@@ -247,11 +262,30 @@ describe('testdata/protocol', () => {
     const { snapshot } = exigirConfirmacionYSnapshot(fixture.salida.mensajes, cmd)
     expect(snapshot.fase).toBe('resultado')
     expect(snapshot.resultado).toEqual({
+      ronda_id: 'r-1',
       pregunta: '¿Quién es más probable que organice el plan del fin de semana?',
       podio: [
-        { nombre: 'María', avatar: 'lechuza', porcentaje: 60 },
-        { nombre: 'Héctor', avatar: 'zorro', porcentaje: 20 },
-        { nombre: 'Pablo', avatar: 'oso', porcentaje: 20 },
+        {
+          nombre: 'María',
+          avatar: 'lechuza',
+          porcentaje: 60,
+          aspecto: 'feliz',
+          reaccion: 'ninguna',
+        },
+        {
+          nombre: 'Héctor',
+          avatar: 'zorro',
+          porcentaje: 20,
+          aspecto: 'feliz',
+          reaccion: 'ninguna',
+        },
+        {
+          nombre: 'Pablo',
+          avatar: 'oso',
+          porcentaje: 20,
+          aspecto: 'feliz',
+          reaccion: 'ninguna',
+        },
       ],
     })
     expect(snapshot.tu.voto).toBeNull()
@@ -324,11 +358,11 @@ describe('testdata/protocol', () => {
       finalizar: false,
     })
     expect(snap.clasificacion).toEqual([
-      { posicion: 1, nombre: 'Héctor', avatar: 'zorro', aciertos: 1 },
-      { posicion: 1, nombre: 'María', avatar: 'lechuza', aciertos: 1 },
-      { posicion: 1, nombre: 'Laura', avatar: 'tortuga', aciertos: 1 },
-      { posicion: 4, nombre: 'Pablo', avatar: 'oso', aciertos: 0 },
-      { posicion: 4, nombre: 'Carlos', avatar: 'gato', aciertos: 0 },
+      { posicion: 1, nombre: 'Héctor', avatar: 'zorro', aspecto: 'feliz', aciertos: 1 },
+      { posicion: 1, nombre: 'María', avatar: 'lechuza', aspecto: 'feliz', aciertos: 1 },
+      { posicion: 1, nombre: 'Laura', avatar: 'tortuga', aspecto: 'feliz', aciertos: 1 },
+      { posicion: 4, nombre: 'Pablo', avatar: 'oso', aspecto: 'feliz', aciertos: 0 },
+      { posicion: 4, nombre: 'Carlos', avatar: 'gato', aspecto: 'feliz', aciertos: 0 },
     ])
     sinClavesProhibidas(fixture.salida, 'final.salida', [
       ...PROHIBIDAS,

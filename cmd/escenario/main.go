@@ -271,6 +271,11 @@ var clavesProhibidas = map[string]bool{
 	"puntos":             true,
 	"secretos":           true,
 	"token":              true,
+	"ego":                true,
+	"dano":               true,
+	"daño":               true,
+	"delta":              true,
+	"deltas":             true,
 }
 
 func revisarClavesProhibidas(valor any, donde string) {
@@ -327,6 +332,12 @@ func decodificarMensaje(c *clienteWS, datos []byte) sobreServidor {
 			exigir(!bytes.Contains(datos, []byte(`"aciertos"`)), "%s: aciertos antes de finalizar: %s", c.nombre, datos)
 			exigir(!bytes.Contains(datos, []byte(`"posicion"`)), "%s: posiciones antes de finalizar: %s", c.nombre, datos)
 		}
+		if snap.Fase != dominio.FaseResultado {
+			exigir(!bytes.Contains(datos, []byte(`"reaccion"`)) &&
+				!bytes.Contains(datos, []byte(`"palazo"`)) &&
+				!bytes.Contains(datos, []byte(`"curacion"`)),
+				"%s: reacción anticipada fuera del podio: %s", c.nombre, datos)
+		}
 		if snap.Fase == dominio.FaseResultado {
 			exigir(snap.Resultado != nil && snap.Ronda == nil && snap.Plazo == nil && snap.Lobby == nil, "%s: resultado con campos de otra fase: %s", c.nombre, datos)
 			exigir(snap.Tu.Voto == nil, "%s: voto visible en resultado: %s", c.nombre, datos)
@@ -369,8 +380,12 @@ func revisarResultado(raw json.RawMessage, donde string) {
 	if err := json.Unmarshal(raw, &resultado); err != nil {
 		fallar("%s: resultado inválido: %v", donde, err)
 	}
-	if !clavesExactas(resultado, "pregunta", "podio") {
-		fallar("%s: resultado debe contener solo pregunta y podio: %s", donde, raw)
+	if !clavesExactas(resultado, "ronda_id", "pregunta", "podio") {
+		fallar("%s: resultado debe contener solo ronda_id, pregunta y podio: %s", donde, raw)
+	}
+	var rondaID string
+	if err := json.Unmarshal(resultado["ronda_id"], &rondaID); err != nil || rondaID == "" {
+		fallar("%s: resultado sin ronda_id válido: %s", donde, raw)
 	}
 	var podio []map[string]json.RawMessage
 	if err := json.Unmarshal(resultado["podio"], &podio); err != nil {
@@ -378,8 +393,25 @@ func revisarResultado(raw json.RawMessage, donde string) {
 	}
 	exigir(len(podio) <= 3, "%s: podio con %d entradas", donde, len(podio))
 	for i, entrada := range podio {
-		if !clavesExactas(entrada, "nombre", "avatar", "porcentaje") {
+		if !clavesExactas(entrada, "nombre", "avatar", "porcentaje", "aspecto", "reaccion") {
 			fallar("%s: entrada de podio %d con campos inesperados", donde, i)
+		}
+		var aspecto, reaccion string
+		if err := json.Unmarshal(entrada["aspecto"], &aspecto); err != nil {
+			fallar("%s: aspecto inválido en podio %d: %v", donde, i, err)
+		}
+		if err := json.Unmarshal(entrada["reaccion"], &reaccion); err != nil {
+			fallar("%s: reaccion inválida en podio %d: %v", donde, i, err)
+		}
+		switch aspecto {
+		case "feliz", "tirita", "ojo_morado", "vendas", "alma":
+		default:
+			fallar("%s: aspecto desconocido en podio %d: %q", donde, i, aspecto)
+		}
+		switch reaccion {
+		case "palazo", "curacion", "ninguna":
+		default:
+			fallar("%s: reaccion desconocida en podio %d: %q", donde, i, reaccion)
 		}
 	}
 }
@@ -391,7 +423,7 @@ func revisarClasificacionFinal(raw json.RawMessage, donde string) {
 		fallar("%s: clasificación inválida: %v", donde, err)
 	}
 	for i, fila := range filas {
-		if !clavesExactas(fila, "posicion", "nombre", "avatar", "aciertos") {
+		if !clavesExactas(fila, "posicion", "nombre", "avatar", "aspecto", "aciertos") {
 			fallar("%s: fila %d de clasificación con campos inesperados", donde, i)
 		}
 	}
@@ -756,10 +788,10 @@ func main() {
 	finalHost := wsHostA.recibirSnapshot(13)
 	exigir(finalHost.Fase == dominio.FaseFinalizado && len(finalHost.Clasificacion) == 4, "final de A inesperado: %+v", finalHost)
 	esperadaA := []dominio.ClasificacionSnapshot{
-		{Posicion: 1, Nombre: "Carlos", Avatar: "gato", Aciertos: 1},
-		{Posicion: 1, Nombre: "María", Avatar: "lechuza", Aciertos: 1},
-		{Posicion: 3, Nombre: "Héctor", Avatar: "zorro", Aciertos: 0},
-		{Posicion: 3, Nombre: "Pablo", Avatar: "oso", Aciertos: 0},
+		{Posicion: 1, Nombre: "Carlos", Avatar: "gato", Aspecto: dominio.AspectoFeliz, Aciertos: 1},
+		{Posicion: 1, Nombre: "María", Avatar: "lechuza", Aspecto: dominio.AspectoFeliz, Aciertos: 1},
+		{Posicion: 3, Nombre: "Héctor", Avatar: "zorro", Aspecto: dominio.AspectoFeliz, Aciertos: 0},
+		{Posicion: 3, Nombre: "Pablo", Avatar: "oso", Aspecto: dominio.AspectoFeliz, Aciertos: 0},
 	}
 	exigir(clasificacionIgual(finalHost.Clasificacion, esperadaA),
 		"clasificación final inesperada: %+v", finalHost.Clasificacion)

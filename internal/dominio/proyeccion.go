@@ -57,10 +57,11 @@ type LobbySnapshot struct {
 
 // JugadorLobbySnapshot es una fila del lobby.
 type JugadorLobbySnapshot struct {
-	ID        string `json:"id"`
-	Nombre    string `json:"nombre"`
-	Avatar    string `json:"avatar"`
-	Anfitrion bool   `json:"anfitrion"`
+	ID        string  `json:"id"`
+	Nombre    string  `json:"nombre"`
+	Avatar    string  `json:"avatar"`
+	Aspecto   Aspecto `json:"aspecto"`
+	Anfitrion bool    `json:"anfitrion"`
 }
 
 // RondaSnapshot muestra la pregunta activa y sus candidatos congelados.
@@ -73,30 +74,35 @@ type RondaSnapshot struct {
 
 // JugadorSnapshot es la identidad pública de un participante.
 type JugadorSnapshot struct {
-	ID     string `json:"id"`
-	Nombre string `json:"nombre"`
-	Avatar string `json:"avatar"`
+	ID      string  `json:"id"`
+	Nombre  string  `json:"nombre"`
+	Avatar  string  `json:"avatar"`
+	Aspecto Aspecto `json:"aspecto"`
 }
 
 // ResultadoSnapshot es el podio público agregado de una ronda cerrada.
 type ResultadoSnapshot struct {
+	RondaID  string          `json:"ronda_id"`
 	Pregunta string          `json:"pregunta"`
 	Podio    []PodioSnapshot `json:"podio"`
 }
 
 // PodioSnapshot es una entrada pública del podio.
 type PodioSnapshot struct {
-	Nombre     string `json:"nombre"`
-	Avatar     string `json:"avatar"`
-	Porcentaje int    `json:"porcentaje"`
+	Nombre     string   `json:"nombre"`
+	Avatar     string   `json:"avatar"`
+	Porcentaje int      `json:"porcentaje"`
+	Aspecto    Aspecto  `json:"aspecto"`
+	Reaccion   Reaccion `json:"reaccion"`
 }
 
 // ClasificacionSnapshot es una fila de la clasificación final.
 type ClasificacionSnapshot struct {
-	Posicion int    `json:"posicion"`
-	Nombre   string `json:"nombre"`
-	Avatar   string `json:"avatar"`
-	Aciertos int    `json:"aciertos"`
+	Posicion int     `json:"posicion"`
+	Nombre   string  `json:"nombre"`
+	Avatar   string  `json:"avatar"`
+	Aspecto  Aspecto `json:"aspecto"`
+	Aciertos int     `json:"aciertos"`
 }
 
 // TuSnapshot es la vista propia de la sesión que recibe el snapshot.
@@ -190,6 +196,7 @@ func proyectarLobby(e Estado) *LobbySnapshot {
 			ID:        j.ID,
 			Nombre:    j.Nombre,
 			Avatar:    j.Avatar,
+			Aspecto:   aspectoDesdeEgo(j.ego),
 			Anfitrion: anfitrion,
 		})
 	}
@@ -204,9 +211,10 @@ func proyectarRonda(e Estado) *RondaSnapshot {
 	for _, id := range e.Ronda.Candidatos {
 		if jugador, existe := e.BuscarJugador(id); existe {
 			candidatos = append(candidatos, JugadorSnapshot{
-				ID:     jugador.ID,
-				Nombre: jugador.Nombre,
-				Avatar: jugador.Avatar,
+				ID:      jugador.ID,
+				Nombre:  jugador.Nombre,
+				Avatar:  jugador.Avatar,
+				Aspecto: aspectoDesdeEgo(jugador.ego),
 			})
 		}
 	}
@@ -266,13 +274,24 @@ func proyectarResultado(e Estado) *ResultadoSnapshot {
 		if len(podio) == 3 {
 			break
 		}
+		aspecto := AspectoFeliz
+		if jugador, existe := e.BuscarJugador(entrada.JugadorID); existe {
+			aspecto = aspectoDesdeEgo(jugador.ego)
+		}
+		reaccion := ReaccionNinguna
+		if contieneID(e.Resultado.afectados, entrada.JugadorID) {
+			reaccion = e.Resultado.reaccion
+		}
 		podio = append(podio, PodioSnapshot{
 			Nombre:     entrada.Nombre,
 			Avatar:     entrada.Avatar,
 			Porcentaje: entrada.Porcentaje,
+			Aspecto:    aspecto,
+			Reaccion:   reaccion,
 		})
 	}
 	return &ResultadoSnapshot{
+		RondaID:  e.Resultado.rondaID,
 		Pregunta: e.Resultado.Pregunta,
 		Podio:    podio,
 	}
@@ -281,10 +300,15 @@ func proyectarResultado(e Estado) *ResultadoSnapshot {
 func proyectarClasificacion(e Estado) []ClasificacionSnapshot {
 	clasificacion := make([]ClasificacionSnapshot, 0, len(e.Clasificacion))
 	for _, entrada := range e.Clasificacion {
+		aspecto := AspectoFeliz
+		if jugador, existe := e.BuscarJugador(entrada.JugadorID); existe {
+			aspecto = aspectoDesdeEgo(jugador.ego)
+		}
 		clasificacion = append(clasificacion, ClasificacionSnapshot{
 			Posicion: entrada.Posicion,
 			Nombre:   entrada.Nombre,
 			Avatar:   entrada.Avatar,
+			Aspecto:  aspecto,
 			Aciertos: entrada.Aciertos,
 		})
 	}
@@ -306,9 +330,10 @@ func proyectarTu(e Estado, sesion Sesion, ahora time.Time) TuSnapshot {
 		jugador, jugadorExiste = e.BuscarJugador(sesion.JugadorID)
 		if jugadorExiste {
 			tu.Jugador = &JugadorSnapshot{
-				ID:     jugador.ID,
-				Nombre: jugador.Nombre,
-				Avatar: jugador.Avatar,
+				ID:      jugador.ID,
+				Nombre:  jugador.Nombre,
+				Avatar:  jugador.Avatar,
+				Aspecto: aspectoDesdeEgo(jugador.ego),
 			}
 		}
 	}

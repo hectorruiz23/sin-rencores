@@ -843,7 +843,7 @@ func TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado(t *testing.T)
 	esperadaSnap := make([]ClasificacionSnapshot, 0, len(esperada))
 	for _, fila := range esperada {
 		esperadaSnap = append(esperadaSnap, ClasificacionSnapshot{
-			Posicion: fila.Posicion, Nombre: fila.Nombre, Avatar: fila.Avatar, Aciertos: fila.Aciertos,
+			Posicion: fila.Posicion, Nombre: fila.Nombre, Avatar: fila.Avatar, Aspecto: AspectoFeliz, Aciertos: fila.Aciertos,
 		})
 	}
 	for _, sesionID := range []string{
