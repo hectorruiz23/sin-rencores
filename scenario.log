@@ -1,0 +1,172 @@
+cd web && npm run build
+npm notice run sin-rencores-web@0.1.0 build
+npm notice run vite build
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 158 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.44 kB │ gzip:   0.28 kB
+dist/assets/vendas-D9GssNlg.svg        1.45 kB │ gzip:   0.51 kB
+dist/assets/ojo_morado-FDEyjZSi.svg    1.46 kB │ gzip:   0.57 kB
+dist/assets/tirita-CaV6JDkp.svg        1.49 kB │ gzip:   0.51 kB
+dist/assets/tirita-BjpOlU1k.svg        1.66 kB │ gzip:   0.55 kB
+dist/assets/vendas-DBnh54jK.svg        1.69 kB │ gzip:   0.56 kB
+dist/assets/vendas-CUZrEppl.svg        1.74 kB │ gzip:   0.58 kB
+dist/assets/ojo_morado-C8K8r_Wh.svg    1.75 kB │ gzip:   0.62 kB
+dist/assets/ojo_morado-cAgYkp_O.svg    1.75 kB │ gzip:   0.63 kB
+dist/assets/ojo_morado-CK1aujt2.svg    1.77 kB │ gzip:   0.62 kB
+dist/assets/vendas-axoRGIhY.svg        1.78 kB │ gzip:   0.56 kB
+dist/assets/tirita-15BQpxt7.svg        1.80 kB │ gzip:   0.56 kB
+dist/assets/tirita-qtKA6CkC.svg        1.82 kB │ gzip:   0.56 kB
+dist/assets/ojo_morado-vv-C8nDr.svg    1.84 kB │ gzip:   0.61 kB
+dist/assets/feliz-BikXRtgI.svg         1.85 kB │ gzip:   0.63 kB
+dist/assets/vendas-BnIndCaE.svg        1.88 kB │ gzip:   0.56 kB
+dist/assets/tirita-CX5u9BAW.svg        1.91 kB │ gzip:   0.61 kB
+dist/assets/ojo_morado-OKfxsDiS.svg    1.95 kB │ gzip:   0.66 kB
+dist/assets/vendas-Djh9YIz2.svg        1.97 kB │ gzip:   0.62 kB
+dist/assets/tirita-DypZk0Yt.svg        1.97 kB │ gzip:   0.61 kB
+dist/assets/ojo_morado-CRhjmWfJ.svg    2.00 kB │ gzip:   0.64 kB
+dist/assets/tirita-D6Lw8Kka.svg        2.02 kB │ gzip:   0.59 kB
+dist/assets/vendas-d5RbfLqC.svg        2.03 kB │ gzip:   0.58 kB
+dist/assets/ojo_morado-QL-Fu8ry.svg    2.03 kB │ gzip:   0.68 kB
+dist/assets/tirita-BMU3AmQ5.svg        2.03 kB │ gzip:   0.67 kB
+dist/assets/alma-CaQSDEHA.svg          2.04 kB │ gzip:   0.65 kB
+dist/assets/tirita-Xh4jLllg.svg        2.05 kB │ gzip:   0.62 kB
+dist/assets/vendas-CBXcPW_c.svg        2.06 kB │ gzip:   0.62 kB
+dist/assets/vendas-CkaMKzEz.svg        2.06 kB │ gzip:   0.59 kB
+dist/assets/ojo_morado-BMjWauRL.svg    2.12 kB │ gzip:   0.61 kB
+dist/assets/ojo_morado-D5xSKB_n.svg    2.12 kB │ gzip:   0.74 kB
+dist/assets/vendas-JucvpAjk.svg        2.13 kB │ gzip:   0.58 kB
+dist/assets/feliz-BedD7F56.svg         2.13 kB │ gzip:   0.70 kB
+dist/assets/ojo_morado-DxYeIdRr.svg    2.14 kB │ gzip:   0.64 kB
+dist/assets/tirita-C2E8mOtr.svg        2.14 kB │ gzip:   0.57 kB
+dist/assets/feliz-Bh8lx48o.svg         2.15 kB │ gzip:   0.69 kB
+dist/assets/ojo_morado-BGeSCFz9.svg    2.15 kB │ gzip:   0.75 kB
+dist/assets/ojo_morado-CH5wbnAa.svg    2.17 kB │ gzip:   0.71 kB
+dist/assets/vendas-DaKcLL0d.svg        2.17 kB │ gzip:   0.64 kB
+dist/assets/feliz-BB4EbbRR.svg         2.18 kB │ gzip:   0.67 kB
+dist/assets/tirita-UUtUWzwV.svg        2.18 kB │ gzip:   0.70 kB
+dist/assets/tirita-TeM6K-VQ.svg        2.19 kB │ gzip:   0.66 kB
+dist/assets/vendas-DqxXJOF1.svg        2.20 kB │ gzip:   0.59 kB
+dist/assets/vendas-B5QTIJ5S.svg        2.21 kB │ gzip:   0.65 kB
+dist/assets/vendas-Bm3EKvdK.svg        2.22 kB │ gzip:   0.58 kB
+dist/assets/feliz-Bp7Xz9rP.svg         2.25 kB │ gzip:   0.69 kB
+dist/assets/vendas-CbL7CO0d.svg        2.28 kB │ gzip:   0.64 kB
+dist/assets/ojo_morado-BreOvWvE.svg    2.29 kB │ gzip:   0.64 kB
+dist/assets/ojo_morado-zjS9l01V.svg    2.32 kB │ gzip:   0.65 kB
+dist/assets/feliz-DQ6smIft.svg         2.32 kB │ gzip:   0.71 kB
+dist/assets/alma-p1Q2CeD0.svg          2.33 kB │ gzip:   0.68 kB
+dist/assets/tirita-BdH1lrxx.svg        2.33 kB │ gzip:   0.60 kB
+dist/assets/alma-BRfLbMke.svg          2.33 kB │ gzip:   0.71 kB
+dist/assets/ojo_morado-UlgLe87w.svg    2.33 kB │ gzip:   0.70 kB
+dist/assets/tirita-DeDO3XYv.svg        2.33 kB │ gzip:   0.60 kB
+dist/assets/alma-CMaRsayf.svg          2.35 kB │ gzip:   0.71 kB
+dist/assets/tirita-EMo1iOmn.svg        2.36 kB │ gzip:   0.65 kB
+dist/assets/vendas-zhIlXH34.svg        2.36 kB │ gzip:   0.71 kB
+dist/assets/feliz-ChU8a_Pm.svg         2.40 kB │ gzip:   0.72 kB
+dist/assets/alma-V5Cx4Fhy.svg          2.40 kB │ gzip:   0.67 kB
+dist/assets/tirita-BEhNJ1RA.svg        2.41 kB │ gzip:   0.60 kB
+dist/assets/alma-Bty0ZEZU.svg          2.41 kB │ gzip:   0.71 kB
+dist/assets/feliz-D98PZAjP.svg         2.45 kB │ gzip:   0.70 kB
+dist/assets/alma-Dt-3bTTt.svg          2.48 kB │ gzip:   0.72 kB
+dist/assets/alma-CfReHRm2.svg          2.50 kB │ gzip:   0.74 kB
+dist/assets/alma-Vzi-oUvv.svg          2.54 kB │ gzip:   0.73 kB
+dist/assets/feliz-06mdJGju.svg         2.58 kB │ gzip:   0.69 kB
+dist/assets/feliz-Dke7qUQN.svg         2.58 kB │ gzip:   0.68 kB
+dist/assets/feliz-C0EReiCK.svg         2.61 kB │ gzip:   0.76 kB
+dist/assets/alma-D8akJZPv.svg          2.61 kB │ gzip:   0.68 kB
+dist/assets/feliz-DqgI8yt1.svg         2.62 kB │ gzip:   0.78 kB
+dist/assets/alma-CsioNGh5.svg          2.66 kB │ gzip:   0.80 kB
+dist/assets/alma-kNdIVSGa.svg          2.68 kB │ gzip:   0.69 kB
+dist/assets/feliz-C24zQJwx.svg         2.68 kB │ gzip:   0.71 kB
+dist/assets/feliz-CH30LITQ.svg         2.79 kB │ gzip:   0.74 kB
+dist/assets/feliz-BOXMfAnv.svg         2.79 kB │ gzip:   0.82 kB
+dist/assets/alma-fr1BoNnB.svg          2.80 kB │ gzip:   0.76 kB
+dist/assets/feliz-C9GdgSEw.svg         2.86 kB │ gzip:   0.77 kB
+dist/assets/alma-3MpB_57g.svg          2.87 kB │ gzip:   0.73 kB
+dist/assets/alma-Cf9rcD7Z.svg          2.90 kB │ gzip:   0.73 kB
+dist/assets/alma-dKj2-3gP.svg          3.24 kB │ gzip:   0.74 kB
+dist/assets/index-9lfDdQIo.css        40.30 kB │ gzip:   8.03 kB
+dist/assets/index-Cuo4Dlk5.js        336.23 kB │ gzip: 102.81 kB
+
+✓ built in 133ms
+go build -tags escenario -o build/sin-rencores-escenario .
+go test -count=1 -v -run '^TestIntegracion' ./internal/dominio
+=== RUN   TestIntegracionPartidaCompletaCincoJugadores
+--- PASS: TestIntegracionPartidaCompletaCincoJugadores (0.00s)
+=== RUN   TestIntegracionSaltarYAgotarPreguntas
+=== RUN   TestIntegracionSaltarYAgotarPreguntas/saltar_consume_la_activa_y_abre_la_siguiente_pendiente
+=== RUN   TestIntegracionSaltarYAgotarPreguntas/cerrar_la_última_pregunta_entra_en_espera_y_permite_finalizar
+--- PASS: TestIntegracionSaltarYAgotarPreguntas (0.00s)
+    --- PASS: TestIntegracionSaltarYAgotarPreguntas/saltar_consume_la_activa_y_abre_la_siguiente_pendiente (0.00s)
+    --- PASS: TestIntegracionSaltarYAgotarPreguntas/cerrar_la_última_pregunta_entra_en_espera_y_permite_finalizar (0.00s)
+=== RUN   TestIntegracionAnfitrionDirectorSinVoto
+--- PASS: TestIntegracionAnfitrionDirectorSinVoto (0.00s)
+=== RUN   TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado
+--- PASS: TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado (0.00s)
+=== RUN   TestIntegracionDosSalasConEstadosDistintos
+--- PASS: TestIntegracionDosSalasConEstadosDistintos (0.00s)
+PASS
+ok  	github.com/hectorruiz23/sin-rencores/internal/dominio	0.008s
+go test -count=1 -tags escenario -run '^TestEscenario' ./internal/transporte
+ok  	github.com/hectorruiz23/sin-rencores/internal/transporte	0.003s
+BIN="build/sin-rencores-escenario" NPM="npm" ./scripts/scenario.sh
+humo OK: pin=27U8YE revision=5 catalogo=15 recursos=2
+escenario-ws OK: dos salas reales, voto y cambio, confirmación privada, control denegado a observador y jugador, cierre y avance, mensajes JSON agregados sin secretos, origen ajeno 403 y frame gigante 1009; reconexión HTTP/WS tras votar sin doble voto ni duplicados, cierre tardío de socket viejo 4409, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y sala B operativa
+npm notice run sin-rencores-web@0.1.0 test:e2e
+npm notice run playwright test
+
+Running 32 tests using 8 workers
+
+(node:1077) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1073) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1072) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1078) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1071) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1076) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1074) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1075) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   4 e2e/avatares.spec.ts:59:1 › con audio bloqueado el interruptor de sonido no falla ni deja errores (373ms)
+  ✓   3 e2e/acceso.spec.ts:89:1 › crea sala como anfitrión director en pantalla grande sin perfil (491ms)
+  ✓   1 e2e/acceso.spec.ts:123:1 › valida la lista de preguntas y conserva los datos corregibles (541ms)
+  ✓   2 e2e/avatares.spec.ts:5:1 › las 16 siluetas cargan y el sonido cómico de portada se silencia y persiste (581ms)
+  ✓   5 e2e/acceso.spec.ts:40:1 › crea sala como anfitrión jugador con perfil, temporizador y preguntas propias (607ms)
+  ✓  11 e2e/avatares.spec.ts:349:1 › el podio sincroniza la reacción con la aparición del ganador y acentúa el consenso sin añadir textos (195ms)
+  ✓   9 e2e/avatares.spec.ts:92:1 › la pandilla cambia de ilustración en cada estado sin superponer heridas (374ms)
+  ✓   8 e2e/acceso.spec.ts:229:1 › la televisión entra solo con PIN como observador sin perfil (733ms)
+  ✓  15 e2e/direccion.spec.ts:643:1 › avisa del caducado de una sesión guardada y limpia la credencial local (166ms)
+  ✓   6 e2e/acceso.spec.ts:285:1 › errores de sala inexistente y nombre duplicado conservan los datos (1.0s)
+  ✓   7 e2e/acceso.spec.ts:150:1 › alta por PIN y enlace directo tras refrescar con contextos separados (1.4s)
+  ✓  10 e2e/avatares.spec.ts:112:1 › las reacciones animan y con movimiento reducido queda la viñeta estática sin tapar la cara (1.7s)
+  ✓  14 e2e/direccion.spec.ts:560:1 › el anfitrión director no vota y la TV sigue el estado sin dirigir (1.7s)
+  ✓  13 e2e/direccion.spec.ts:363:1 › salto con confirmación sin puntos, cola agotada, aporte, siguiente y cancelación final (2.2s)
+  ✓  18 e2e/final.spec.ts:435:1 › el anfitrión director finaliza desde el resultado sin figurar en la clasificación (2.1s)
+  ✓  19 e2e/lobby.spec.ts:85:1 › lobby sincroniza altas y bajas, invita con QR local y deja la TV sin controles (1.9s)
+  ✓  20 e2e/lobby.spec.ts:247:1 › envío vacío y válido de preguntas anónimas no interrumpe la pregunta activa (1.3s)
+  ✓  25 e2e/portada.spec.ts:372:1 › mantiene la mirada de desconfianza y el golpe estáticos con movimiento reducido (280ms)
+  ✓  23 e2e/portada.spec.ts:110:1 › recorre la secuencia de toques en 320 px sin saltos ni desbordamiento (846ms)
+  ✓  24 e2e/portada.spec.ts:270:1 › incluye los márgenes de escritorio, alterna el sonido silenciable y excluye controles, enlaces, scroll y duplicados (737ms)
+  ✓  27 e2e/spa.spec.ts:54:3 › carga la SPA sin scroll horizontal en móvil 360×800 (214ms)
+  ✓  28 e2e/spa.spec.ts:54:3 › carga la SPA sin scroll horizontal en televisión 1920×1080 (240ms)
+  ✓  29 e2e/spa.spec.ts:95:1 › los tokens y el texto visible cumplen contraste WCAG (152ms)
+  ✓  30 e2e/spa.spec.ts:187:1 › respeta prefers-reduced-motion y conserva movimiento sin la preferencia (146ms)
+  ✓  17 e2e/final.spec.ts:199:1 › muestra ganadores y clasificación final tras empate, alta tardía y salida, y cierra la sesión (3.8s)
+  ✓  22 e2e/multijugador.spec.ts:1070:1 › alta tardía y recarga conservan identidad, voto y elegibilidad en la ronda siguiente (3.1s)
+  ✓  12 e2e/direccion.spec.ts:225:1 › pausa congela reloj y votos, recarga del host, reanudación y reintento tras corte (6.3s)
+  ✓  31 e2e/visual.spec.ts:507:1 › genera capturas reproducibles y revisa foco, legibilidad, empates, 20 participantes, textos largos y movimiento reducido (2.9s)
+  ✓  32 e2e/votacion.spec.ts:157:1 › papeleta móvil, privacidad del voto, TV con progreso agregado y cierre (2.9s)
+  ✓  26 e2e/revelacion.spec.ts:122:1 › revela el top 3 con empate, espera al anfitrión y desaparece con la siguiente pregunta (4.1s)
+  ✓  21 e2e/multijugador.spec.ts:581:1 › recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, empate y final (6.2s)
+  ✓  16 e2e/escenario.spec.ts:750:1 › partida de demostración: portada, pulla, cariño, pregunta propia neutra, empate, reconexión y final (13.4s)
+
+  32 passed (14.9s)
+scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, humo del binario (assets de /j/{pin}, ruta profunda, catálogo, actualización WS del observador), HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), WebSocket real (dos salas, voto cambiable, confirmaciones privadas, progreso agregado sin desglose por persona, control denegado, cierre y avance, privacidad JSON, origen ajeno y frame gigante; recarga tras votar sin doble voto ni duplicados, cierre tardío de socket viejo, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y otra sala operativa), /api fuera de la SPA y SPA real en Chromium (móvil y TV, creación con ambas modalidades, alta por PIN y enlace tras refrescar, observador sin perfil, errores con datos conservados, lobby sincronizado con altas y bajas, mínimo de inicio, QR local decodificado, copia de enlace sin privilegios, aportes anónimos vacíos y válidos sin interrumpir la ronda activa, TV sin controles de edición, papeleta móvil con autovoto y cambio de voto, privacidad de la selección, TV con pregunta larga y progreso agregado, alta tardía, cierre simultáneo e intento tardío rechazado; revelación del podio con empate múltiple al 25 % en móvil y TV, pregunta larga y nombres extensos, solo top 3, porcentajes iguales legibles, controles separados, TV sin controles ni QR ni datos privados en el árbol accesible, sin autoavance y desaparición tras Siguiente con capturas revelacion-movil.png y revelacion-tv.png; dirección móvil con pausa de reloj y votos congelados, recarga del host, reanudación con el mismo restante y reintento tras corte, cancelación y confirmación de salto y finalización, cola agotada con aporte y continuación, invitada sin mandos, anfitrión director sin voto, TV siguiendo todas las fases sin dirigir y aviso de sala caducada; final con empate en cabeza, alta tardía, salida antes de cerrar la primera ronda, final durante pregunta posterior sin sumar el turno abierto, anfitrión jugador y director, clasificación idéntica en móvil y TV, rechazo partida_finalizada de comandos de juego tras finalizar y salida al inicio limpiando la identidad local, con capturas final-movil.png y final-tv.png; multijugador con cinco jugadores y una TV: ejemplo base 60/20/20, cola A→X→Y→B, cambio de voto, pausa con recarga y reanudación, empate 40/40/20 en la ronda siguiente, podio vacío, final durante la ronda abierta sin sumar, clasificación final conocida 2/2/2/1/0, privacidad de WS y DOM por rol sin credenciales ni atribuciones en el progreso agregado, alta tardía y recarga con capturas multijugador-tv.png, multijugador-final-movil.png y multijugador-final-tv.png); partida de demostración reproducible con preguntas de ejemplo de tono prefijado solo en el binario de escenario -tags escenario (cuatro toques de portada, creación de sala, pulla unánime y palazo, cariño al mismo personaje, pregunta propia sin tono con resultado neutro, empate, reconexión sin repetir reacción y final con clasificación intacta, capturas y secuencias de palazo y curación en móvil y TV, ausencia de indicadores de ego/daño y privacidad de WS y DOM); recorrido visual reproducible con 20 identidades sintéticas en móvil 360×800 y TV 1920×1080 (lobby 4×5, votación con progreso agregado y pregunta de 193 caracteres, pausa, podio con empate al 25 %, clasificación 10×2 con tres ganadores, foco visible sin recorte y movimiento reducido) con capturas en build/capturas/entrega/ y evidencia en evidencia.json y clasificacion.txt
