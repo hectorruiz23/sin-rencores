@@ -1,6 +1,6 @@
-const ilustraciones = import.meta.glob<string>('../ilustraciones/*.svg', {
+const ilustraciones = import.meta.glob<string>('../ilustraciones/*/*.svg', {
   eager: true,
-  query: '?url',
+  query: '?url&no-inline',
   import: 'default',
 })
 
@@ -19,8 +19,6 @@ export type AspectoAvatar = (typeof ASPECTOS_AVATAR)[number]
 export const REACCIONES_AVATAR = ['golpe', 'carino'] as const
 
 export type ReaccionAvatar = (typeof REACCIONES_AVATAR)[number]
-
-type AspectoVisible = Exclude<AspectoAvatar, 'feliz'>
 
 export function normalizarAspecto(
   valor?: AspectoAvatar | number | null,
@@ -69,12 +67,12 @@ export interface AvatarProps {
   className?: string
   /**
    * Estado visual progresivo (0–4 o nombre). Es reversible: al volver a un
-   * aspecto anterior desaparecen las marcas de los niveles superiores.
+   * aspecto anterior se recupera la ilustración correspondiente.
    */
   aspecto?: AspectoAvatar | number
   /**
    * Reacción de un solo uso. `golpe` entra con un palo, marca el impacto y
-   * aplasta y rebota al avatar; `carino` suelta corazones y retira las heridas.
+   * aplasta y rebota al avatar; `carino` suelta corazones sobre el nuevo aspecto.
    * Al terminar, sus capas transitorias quedan invisibles y no bloquean nada.
    */
   reaccion?: ReaccionAvatar | null
@@ -136,199 +134,20 @@ function Corazon() {
   )
 }
 
-function AspectoTirita() {
-  return (
-    <svg
-      className="avatar__dibujo"
-      viewBox="-2 -2 124 112"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <g transform="rotate(-18 82 82)">
-        <rect
-          x="65"
-          y="75"
-          width="34"
-          height="14"
-          rx="7"
-          fill="#ffe2a8"
-          stroke="#211733"
-          strokeWidth="3.5"
-        />
-        <rect
-          x="76"
-          y="76"
-          width="12"
-          height="12"
-          rx="2"
-          fill="#ff99b8"
-          stroke="#211733"
-          strokeWidth="2"
-        />
-        <circle cx="70" cy="80" r="1.2" fill="#211733" />
-        <circle cx="70" cy="85" r="1.2" fill="#211733" />
-        <circle cx="94" cy="80" r="1.2" fill="#211733" />
-        <circle cx="94" cy="85" r="1.2" fill="#211733" />
-      </g>
-    </svg>
-  )
-}
-
-function AspectoOjoMorado({ x, y }: { x: number; y: number }) {
-  return (
-    <svg
-      className="avatar__dibujo"
-      viewBox="-2 -2 124 112"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <ellipse
-        cx={x}
-        cy={y}
-        rx="16"
-        ry="13"
-        fill="#8a4fbf"
-        fillOpacity="0.38"
-        stroke="#211733"
-        strokeWidth="4"
-      />
-      <path
-        d={`M${x - 8} ${y - 5} Q${x - 4} ${y - 9} ${x + 1} ${y - 9}`}
-        fill="none"
-        stroke="#fff9ec"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-      <path
-        d={`M${x - 18} ${y - 9} l-5 -5 M${x + 18} ${y - 9} l5 -5 M${x - 18} ${y + 9} l-5 5 M${x + 18} ${y + 9} l5 5`}
-        stroke="#211733"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-function BandaVenda({
-  y,
-  alto,
-  giro,
-}: {
-  y: number
-  alto: number
-  giro: number
-}) {
-  const rayas = Array.from({ length: 8 }, (_, indice) => {
-    const x = 18 + indice * 12
+function MiradaDesconfianza({ esRana, forma }: { esRana: boolean; forma: AspectoAvatar }) {
+  // La tirita ya incluye el gesto de recelo. Añadimos una gota en la sien.
+  if (forma === 'tirita') {
     return (
-      <path
-        key={indice}
-        d={`M${x} ${y + 3} l5 ${alto - 6}`}
-        stroke="#211733"
-        strokeWidth="2"
-        strokeLinecap="round"
-        opacity="0.65"
-      />
-    )
-  })
-  return (
-    <g transform={`rotate(${giro} 60 ${y + alto / 2})`}>
-      <rect
-        x="6"
-        y={y}
-        width="108"
-        height={alto}
-        rx={alto / 2}
-        fill="#fff7e2"
-        stroke="#211733"
-        strokeWidth="3"
-      />
-      {rayas}
-    </g>
-  )
-}
-
-function AspectoVendas({ esRana }: { esRana: boolean }) {
-  return (
-    <svg
-      className="avatar__dibujo"
-      viewBox="-2 -2 124 112"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <BandaVenda
-        y={esRana ? 0 : 18}
-        alto={esRana ? 13 : 15}
-        giro={-6}
-      />
-      <BandaVenda y={esRana ? 97 : 93} alto={12} giro={5} />
-    </svg>
-  )
-}
-
-function AspectoAlma({ esRana }: { esRana: boolean }) {
-  return (
-    <svg
-      className="avatar__dibujo"
-      viewBox="-2 -2 124 112"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <g
-        transform={
-          esRana
-            ? 'translate(-36 -20) scale(1.05)'
-            : 'translate(100 15) scale(1.15) translate(-100 -15)'
-        }
-      >
+      <svg className="avatar__dibujo" viewBox="0 0 120 112" aria-hidden="true">
         <path
-          d="M88 30V16C88 8 93 4 100 4C107 4 112 8 112 16V30L107 26L103 30L99 26L95 30L91 26Z"
-          fill="#eef6ff"
-          stroke="#211733"
+          d="M104 26Q91 42 98 48Q104 53 110 48Q117 42 104 26Z"
+          fill="#6ddcff"
+          stroke="#321c39"
           strokeWidth="3"
-          strokeLinejoin="round"
         />
-        <circle cx="96" cy="15" r="2" fill="#211733" />
-        <circle cx="104" cy="15" r="2" fill="#211733" />
-        <path
-          d="M86 40Q82 36 84 32M114 40Q118 36 116 32"
-          fill="none"
-          stroke="#211733"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-      </g>
-    </svg>
-  )
-}
-
-function Aspecto({
-  forma,
-  avatar,
-}: {
-  forma: AspectoVisible
-  avatar: string
-}) {
-  const esRana = avatar === 'rana'
-  if (forma === 'tirita') return <AspectoTirita />
-  if (forma === 'ojo_morado') {
-    return (
-      <AspectoOjoMorado
-        x={esRana ? 85 : 80}
-        y={esRana ? 39 : 62}
-      />
+      </svg>
     )
   }
-  if (forma === 'vendas') return <AspectoVendas esRana={esRana} />
-  return <AspectoAlma esRana={esRana} />
-}
-
-/**
- * Avatar decorativo: el nombre siempre se muestra en texto junto a él, por eso
- * se oculta a lectores de pantalla (igual que un `alt=""`). Las capas de
- * aspecto y reacción son dibujos locales sin cifras, barras ni texto de daño.
- */
-function MiradaDesconfianza({ esRana }: { esRana: boolean }) {
   return (
     <svg
       className="avatar__dibujo"
@@ -362,9 +181,9 @@ export function Avatar({
   desconfianza = false,
 }: AvatarProps) {
   const limpio = avatar.trim()
-  const imagen = ilustraciones[`../ilustraciones/${limpio}.svg`]
   const inicial = (limpio[0] ?? nombre?.trim()[0] ?? '?').toUpperCase()
   const forma = normalizarAspecto(aspecto)
+  const imagen = ilustraciones[`../ilustraciones/${limpio}/${forma}.svg`]
   const reaccionActiva =
     reaccion &&
     (REACCIONES_AVATAR as readonly string[]).includes(reaccion)
@@ -406,15 +225,6 @@ export function Avatar({
           {inicial}
         </span>
       )}
-      {forma !== 'feliz' && (
-        <span
-          key={`aspecto-${forma}-${reaccionActiva ?? 'estado'}-${clave}`}
-          className={`avatar__aspecto avatar__aspecto--${forma}`}
-          data-forma={forma}
-        >
-          <Aspecto forma={forma} avatar={limpio} />
-        </span>
-      )}
       {reaccionActiva && (
         <span
           key={`reaccion-${reaccionActiva}-${clave}`}
@@ -451,9 +261,9 @@ export function Avatar({
           {reaccionActiva === 'golpe' ? <EstrellaImpacto /> : <Corazon />}
         </span>
       )}
-      {desconfianza && (
+      {desconfianza && forma !== 'vendas' && forma !== 'alma' && (
         <span className="avatar__desconfianza">
-          <MiradaDesconfianza esRana={limpio === 'rana'} />
+          <MiradaDesconfianza forma={forma} esRana={limpio === 'rana'} />
         </span>
       )}
     </span>
