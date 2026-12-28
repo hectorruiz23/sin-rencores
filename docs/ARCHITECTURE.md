@@ -17,7 +17,7 @@ La estructura prevista separa el dominio del transporte y permite probar el jueg
 
 Dependencias siempre hacia dentro: el dominio no importa capas exteriores. Los adaptadores traducen peticiones HTTP o frames WebSocket a comandos de dominio y traducen eventos/snapshots de vuelta a JSON. Ningún campo privado se filtra por la capa de transporte porque **no existe en el mensaje que el dominio entrega al transporte**.
 
-El dominio puro ya está implementado en `internal/dominio`: modela participantes, roles, fases, transiciones del anfitrión, catálogo embebido de preguntas, cola FIFO prioritaria de aportes, votación modificable, plazos con reloj del servidor, pausa, puntuación de aciertos, podio porcentual y clasificación final. Las salas en memoria, el transporte y la interfaz de juego se incorporan en tarjetas posteriores. `server.go` sigue sirviendo la SPA y `/healthz`; `/api` continúa fuera de la SPA.
+El dominio puro ya está implementado en `internal/dominio`: modela participantes, roles, fases, transiciones del anfitrión, catálogo embebido de preguntas, cola FIFO prioritaria de aportes, votación modificable, plazos con reloj del servidor, pausa, puntuación de aciertos, podio porcentual y clasificación final, y expone la fachada `Partida` para ejecutar una partida completa sin red. Las salas en memoria, el transporte y la interfaz de juego se incorporan en tarjetas posteriores. `server.go` sigue sirviendo la SPA y `/healthz`; `/api` continúa fuera de la SPA.
 
 ## Dominio implementado
 
@@ -31,10 +31,59 @@ El dominio puro ya está implementado en `internal/dominio`: modela participante
 - `Aplicar(Comando)` admite los comandos de dirección (`iniciar_partida`, `saltar_pregunta`, `cerrar_ronda` en ronda ilimitada, `siguiente` y `finalizar`) con `ronda_id` coherente, además de `aportar_pregunta` para el anfitrión (jugador o director) y los jugadores invitados desde el lobby hasta antes de `finalizado`, también en pausa. El aporte normaliza el texto plano (recorta extremos, colapsa espacios, exige 3–200 caracteres sin controles), se rechaza si está vacío o es inválido, se guarda sin autor en el carril preferente FIFO y nunca sustituye la pregunta activa ni abre ronda por sí solo. Al abrir cada ronda se congelan `Votantes` y `Candidatos` con los jugadores conectados en ese momento; cada comando aceptado incrementa `revision` exactamente en uno y los rechazos no alteran el estado. La validación sigue el orden forma, sesión/permiso, fase/final, ronda y condiciones de dominio.
 - Los IDs (`s-N`, `j-N`, `r-N`) son estables y secuenciales dentro de la sala; nunca se derivan del nombre ni se reutilizan. Al cerrar una ronda (manual o por plazo, una sola vez) se calculan el podio y los aciertos: cada votante cuyo último voto es para un candidato del conjunto más votado suma exactamente 1, recibir votos no puntúa y nadie suma dos veces por ronda. El podio público incluye como máximo 3 candidatos con algún voto, ordenados por votos reales descendentes y, en empate, por orden de entrada, con porcentaje entero `suelo(votos × 100 / N + 0,5)` (redondeo al alza desde 0,5 con aritmética entera; con `N = 0` queda vacío). La clasificación final ordena por aciertos acumulados descendentes con posiciones compartidas y orden de entrada, sin premios adicionales.
 - La clasificación final es terminal: tras `finalizado` se rechazan comandos, altas y desconexiones con `partida_finalizada`.
-
 - La votación vive en el dominio con la hora del servidor como dato explícito (`AplicarEn(ahora, Comando)`): `votar` y `cambiar_voto` aceptan un único voto por jugador elegible de la ronda, dirigido a un candidato congelado de esa ronda e incluido el autovoto. El voto solo se guarda en un mapa interno por ronda y jugador, nunca en eventos ni en JSON; un voto ya emitido se conserva ante una baja. `cambiar_voto` sustituye el anterior y, si repite el mismo candidato, se acepta como no-op sin incrementar `revision` ni emitir eventos.
 - Los temporizadores admiten 15, 30, 45, 60 segundos o ilimitado (30 es el valor por defecto del protocolo cuando la creación omite el campo; en `Configuracion`, `TemporizadorS` nil representa el ilimitado explícito). Al abrir una ronda temporizada se fija `VenceEn = ahora + temporizador_s`; un voto o cambio en el instante exacto del vencimiento o después se rechaza con `plazo_cumplido` y cierra la ronda atómicamente una sola vez.
 - `CumplirPlazo(ronda_id, ahora)` procesa el aviso del reloj inyectado: solo cierra si la ronda coincide con la ronda abierta temporizada y el vencimiento ya llegó; cualquier aviso obsoleto (otra ronda, pausa, ronda cerrada o antes de tiempo) se descarta sin alterar estado ni revisión. `pausar` congela el restante en `RestanteMS`, invalida el vencimiento y bloquea votos; `reanudar` fija un vencimiento nuevo en `ahora + RestanteMS` sin reiniciar el tiempo. `saltar_pregunta` (también en pausa) y `finalizar` (también en pausa) descartan los votos abiertos de la ronda.
+
+## API de dominio para una partida completa
+
+`internal/dominio/partida.go` expone `Partida`, la fachada determinista que coordina participantes, cola de preguntas, reloj inyectado y puntuación sin HTTP ni reloj real. Envuelve un `Estado`: `NuevaPartida(Configuracion)` crea la sala en `lobby` y cada operación (`AltaJugador`, `AltaObservador`, `DesconectarSesion`, `AplicarEn(ahora, Comando)`, `CumplirPlazo(rondaID, ahora)`) delega en las mismas reglas puras, actualiza la partida solo con la transición resultante y devuelve una `Transicion` con `Estado`, eventos ordenados y error estable. `Estado()` entrega una instantánea para consultar la fase, la ronda, el resultado o la clasificación. `Partida` no es segura para uso concurrente: la capa de salas la confina a la cola de su sala, y el `ahora` de cada operación procede del reloj inyectado de esa capa.
+
+Ejemplo de uso completo, sin red y con un reloj controlable (`ahora` se obtiene del reloj de pruebas):
+
+```go
+p, err := dominio.NuevaPartida(dominio.Configuracion{
+	PIN:              "K7M2QX",
+	Modalidad:        dominio.ModalidadAnfitrionJugador,
+	TemporizadorS:    dominio.TemporizadorPorDefecto(),
+	Anfitrion:        &dominio.Perfil{Nombre: "Héctor", Avatar: "zorro"},
+	Fuente:           dominio.FuentePropias,
+	PreguntasPropias: "¿Quién organiza el plan?\n¿Quién llega tarde?",
+})
+// Cada alta devuelve la transición; se invita a María, Pablo, Laura y Carlos.
+tr := p.AltaJugador(dominio.SolicitudAltaJugador{Nombre: "María", Avatar: "gata"})
+
+host := p.Estado().AnfitrionSesionID
+tr = p.AplicarEn(ahora, dominio.Comando{
+	Nombre:   dominio.ComandoIniciarPartida,
+	SesionID: host,
+})
+// Ronda activa con pregunta, candidatos y plaza; los votos se emiten con
+// Comando{Nombre: ComandoVotar, SesionID, RondaID, CandidatoID}.
+// Una sugerencia durante la ronda va al carril preferente:
+tr = p.AplicarEn(ahora, dominio.Comando{
+	Nombre:   dominio.ComandoAportarPregunta,
+	SesionID: sesionDeMaria,
+	Texto:    "¿Quién aparecería con el plan ya reservado?",
+})
+// El plazo del reloj inyectado cierra la ronda una sola vez y deja el
+// resultado esperando la decisión manual del anfitrión:
+tr = p.CumplirPlazo(p.Estado().Ronda.ID, ahora)
+// El anfitrión decide cuándo continuar o finalizar:
+tr = p.AplicarEn(ahora, dominio.Comando{Nombre: dominio.ComandoSiguiente, SesionID: host})
+tr = p.AplicarEn(ahora, dominio.Comando{Nombre: dominio.ComandoFinalizar, SesionID: host})
+// tr.Aceptada, tr.Error y tr.Eventos describen el resultado de cada paso;
+// p.Estado().Resultado y p.Estado().Clasificacion son la salida de dominio.
+```
+
+El recorrido integrado reproducible vive en [integracion_test.go](../internal/dominio/integracion_test.go): crea una partida con los cinco participantes de `ejemplo_base`, introduce una sugerencia durante la ronda, cierra la primera ronda por plazo, juega un segundo turno empatado, avanza manualmente hasta una tercera ronda y finaliza durante ella; comprueba orden de jugadores, candidatos, preguntas y eventos, puntos acumulados exactos y que la ronda descartada no altera la clasificación. Añade el caso de anfitrión director sin voto ni presencia en la clasificación y dos salas simultáneas con estados distintos. `make scenario` ejecuta `go test -run '^TestIntegracion' ./internal/dominio` antes del recorrido del binario.
+
+### Preguntas agotadas, salto y avance manual
+
+- **Cola agotada:** cerrar o saltar la última pregunta pendiente, o pulsar «Siguiente» desde un resultado sin preguntas, deja la partida en `espera_pregunta`; no se repite la última ni se abre ronda sola. Un `iniciar_partida` con la cola vacía se rechaza con `sin_pregunta_pendiente`, y `siguiente` desde `espera_pregunta` sin preguntas también. En `espera_pregunta` se puede finalizar.
+- **Aportar en espera:** un aporte del anfitrión o de un jugador entra en el carril preferente y queda pendiente, pero no abre ronda por sí solo. El anfitrión pulsa `siguiente`: si hay pregunta pendiente y al menos 3 jugadores activos se abre la siguiente ronda con ID y plazo nuevos; si faltan jugadores se rechaza con `minimo_jugadores` y la pregunta permanece pendiente.
+- **Saltar pregunta:** `saltar_pregunta` (solo anfitrión, en `turno_abierto` o `pausa`) consume la pregunta activa y descarta la ronda con sus votos abiertos, sin puntos ni podio. Si quedan preguntas pendientes y al menos 3 jugadores activos, abre de inmediato la siguiente ronda; si no, pasa a `espera_pregunta` conservando la cola. La pregunta saltada nunca vuelve a la cola.
+- **Resultado manual:** tras cerrar una ronda (por plazo o cierre manual en ronda ilimitada) la fase `resultado` permanece estable aunque el reloj avance; solo `siguiente` o `finalizar` del anfitrión cambian el estado. `finalizar` durante una ronda abierta o en pausa la descarta sin tocar los aciertos de rondas cerradas; la clasificación final solo aparece en `finalizado`.
 
 ## Motor Go sin red
 
@@ -121,7 +170,8 @@ Las salas viven solo en memoria. No hay base de datos, historial, revancha ni re
 ## Pruebas y verificación
 
 - **Dominio puro:** pruebas tabulares de permisos, límites 2/3/20/21, dos observadores, anfitrión jugador y director, alta tardía, baja entre rondas, catálogo embebido, fuentes de preguntas, barajado inyectable, cola FIFO prioritaria, aportes anónimos y límites de texto, empates, cero votos, cierre único y final terminal. Con un reloj falso se prueban votos y cambios antes del cierre, rechazo en el plazo exacto, pausa de 20 s con 7 s restantes, último voto simultáneo con el vencimiento, mensajes repetidos, ID de ronda viejo, avisos de reloj obsoletos, ronda ilimitada con baja y descarte de votos al saltar o finalizar. Se ejecutan sin sleeps reales y sin red.
+- **Integración del dominio:** [integracion_test.go](../internal/dominio/integracion_test.go) recorre con `Partida` y reloj falso una partida completa de cinco jugadores con sugerencia en ronda, segundo turno empatado y final manual durante un tercer turno descartado; comprueba el caso de anfitrión director sin voto, la cola agotada con salto y dos salas con estados distintos. `make verify` la ejecuta con el resto de `go test -race ./...` y `make scenario` la enlaza antes del recorrido del binario.
 - **Salas y concurrencia:** cola por sala, expiración con reloj falso, idempotencia, sustitución de conexión y `go test -race ./...` sobre votos y plazos simultáneos.
 - **Contrato compartido:** todos los ficheros de `testdata/protocol/` se validan con decodificación estricta (sin campos desconocidos) desde Go (`protocol_test.go`) y desde TypeScript (`web/src/protocol.test.ts`); `make verify` ejecuta ambas vertientes. Los tests comprueban además las prohibiciones de privacidad y la forma de los rechazos.
-- **Integración:** `make scenario` sigue siendo el recorrido del binario; se ampliará con cada recorrido HTTP/WS que integren las tarjetas posteriores, sin simular el backend.
+- **Integración del binario:** `make scenario` ejecuta primero el test integrado del dominio y después el recorrido del binario; se ampliará con cada recorrido HTTP/WS que integren las tarjetas posteriores, sin simular el backend.
 - **Documentación:** `docs_test.go` comprueba que los enlaces Markdown de la documentación, incluidos los de este documento, apuntan a destinos y anclas existentes.
