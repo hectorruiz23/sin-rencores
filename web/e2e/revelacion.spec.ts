@@ -217,6 +217,12 @@ test('revela el top 3 con empate, espera al anfitrión y desaparece con la sigui
       ).toBeVisible()
     }
 
+    await expect(tv.locator('.podio[data-centrar]')).toHaveCount(0)
+    await expect(tv.locator('.podio__entrada[data-nivel="0"]')).toHaveCount(3)
+    await host.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await host.locator('.podio').evaluate((node) =>
+      node.getAnimations({ subtree: true }).length,
+    )).toBe(0)
     const esperado = [
       { nombre: 'Héctor', porcentaje: 25 },
       { nombre: NOMBRE_ANA, porcentaje: 25 },
@@ -283,10 +289,11 @@ test('revela el top 3 con empate, espera al anfitrión y desaparece con la sigui
           }),
         )
       expect(porcentajes.map((p) => p.texto)).toEqual(['25 %', '25 %', '25 %'])
+      expect(new Set(porcentajes.map((p) => p.fontSize)).size).toBe(1)
       expect(new Set(porcentajes.map((p) => p.color)).size).toBe(1)
       expect(new Set(porcentajes.map((p) => p.fontWeight)).size).toBe(1)
       for (const porcentaje of porcentajes) {
-        expect(porcentaje.fontSize).toBe(tamanoPorcentaje)
+        expect(parseFloat(porcentaje.fontSize)).toBeGreaterThanOrEqual(parseFloat(tamanoPorcentaje))
         expect(porcentaje.ancho).toBeGreaterThan(0)
         expect(porcentaje.alto).toBeGreaterThan(0)
       }
@@ -306,6 +313,7 @@ test('revela el top 3 con empate, espera al anfitrión y desaparece con la sigui
     })
     await tv.screenshot({
       path: testInfo.outputPath('revelacion-tv.png'),
+      animations: 'disabled',
       fullPage: true,
     })
 

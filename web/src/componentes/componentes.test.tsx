@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { AVATARES } from '../avatares'
+import { Avatar } from './Avatar'
 import { useState } from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -217,7 +219,7 @@ describe('Avatar y Lista', () => {
 
     const avatar = document.querySelector('.avatar')
     expect(avatar?.getAttribute('aria-hidden')).toBe('true')
-    expect(avatar?.textContent).toBe('Z')
+    expect(avatar?.querySelector('img')?.getAttribute('alt')).toBe('')
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.getAllByRole('listitem')[0]?.getAttribute('aria-current')).toBe(
       'true',
@@ -352,4 +354,14 @@ describe('Estados', () => {
     expect(vacio.textContent).toContain('Nadie votó en esta ronda')
     expect(vacio.textContent).toContain('No hay porcentajes que mostrar.')
   })
+})
+
+it('ilustra cada animal con un recurso local distinto y conserva la inicial de reserva', () => {
+  const { container } = render(<>
+    {AVATARES.map(({ id }) => <Avatar key={id} avatar={id} />)}
+    <Avatar avatar="inventado" />
+  </>)
+  const imagenes = Array.from(container.querySelectorAll('img'))
+  expect(new Set(imagenes.map(img => img.src)).size).toBe(AVATARES.length)
+  expect(container.lastElementChild?.textContent).toBe('I')
 })

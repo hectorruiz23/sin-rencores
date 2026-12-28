@@ -1,29 +1,31 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
     sans-serif;
   background-color: var(--fondo);
   color: var(--texto);
 
   /* Tokens de color y contraste de docs/UX.md */
-  --fondo: #111318;
-  --superficie: #1b1f27;
-  --superficie-elevada: #252b36;
-  --texto: #f4f2ec;
-  --texto-secundario: #c7cdd6;
-  --borde: #8b94a3;
-  --acento: #ffc857;
-  --seleccion: #7ce0c3;
-  --peligro: #ffb4ab;
-  --peligro-fondo: #ff8a80;
-  --foco: #ffffff;
+  --fondo: #ffdf41;
+  --superficie: #fff9ec;
+  --superficie-elevada: #f6eafe;
+  --texto: #211733;
+  --texto-secundario: #443457;
+  --borde: #211733;
+  --acento: #331c56;
+  --seleccion: #46217a;
+  --peligro: #8d1537;
+  --peligro-fondo: #941d3c;
+  --foco: #4124bb;
+  --rosa: #ff99b8;
+  --lavanda: #bda4ff;
 
   /* Escala táctil y composición */
-  --radio: 12px;
+  --radio: 17px;
   --toque-min: 44px;
   --accion-alto: 56px;
   --margen-lateral: 16px;
-  --texto-oscuro: #111318;
+  --sobre-tinta: #fff9ec;
 }
 
 * {
@@ -362,9 +364,7 @@ select {
 
 .etiqueta-rol {
   padding: 0.125rem 0.625rem;
-  border: 1px solid var(--borde);
-  border-radius: 999px;
-  background-color: var(--superficie-elevada);
+
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
@@ -466,7 +466,7 @@ select {
 .boton--principal {
   background-color: var(--acento);
   border-color: var(--acento);
-  color: var(--texto-oscuro);
+  color: var(--sobre-tinta);
 }
 
 .boton--bloque {
@@ -474,17 +474,17 @@ select {
 }
 
 .boton--principal:hover:not(:disabled) {
-  border-color: var(--texto-oscuro);
+  border-color: var(--sobre-tinta);
 }
 
 .boton--peligro {
   background-color: var(--peligro-fondo);
   border-color: var(--peligro-fondo);
-  color: var(--texto-oscuro);
+  color: var(--sobre-tinta);
 }
 
 .boton--peligro:hover:not(:disabled) {
-  border-color: var(--texto-oscuro);
+  border-color: var(--sobre-tinta);
 }
 
 .boton--texto {
@@ -500,8 +500,8 @@ select {
 .boton[aria-pressed='true'] {
   background-color: var(--seleccion);
   border-color: var(--seleccion);
-  color: var(--texto-oscuro);
-  box-shadow: inset 0 0 0 2px var(--texto-oscuro);
+  color: var(--sobre-tinta);
+  box-shadow: inset 0 0 0 2px var(--sobre-tinta);
   font-weight: 700;
 }
 
@@ -521,9 +521,7 @@ select {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border: 1px solid var(--borde);
-  border-radius: 999px;
-  background-color: var(--superficie-elevada);
+
   color: var(--texto);
   font-size: 1rem;
   font-weight: 700;
@@ -645,9 +643,7 @@ select {
   margin-left: auto;
   flex: 0 0 auto;
   padding: 0.125rem 0.5rem;
-  border: 1px solid var(--borde);
-  border-radius: 999px;
-  background-color: var(--superficie-elevada);
+
   color: var(--texto);
   font-size: 0.875rem;
   font-weight: 500;
@@ -667,9 +663,7 @@ select {
   flex: 1 1 auto;
   height: 10px;
   overflow: hidden;
-  border: 1px solid var(--borde);
-  border-radius: 999px;
-  background-color: var(--superficie-elevada);
+
 }
 
 .progreso__barra {
@@ -1541,10 +1535,10 @@ select {
 }
 
 .papeleta__candidato[aria-pressed='true'] {
-  border: 2px solid var(--texto-oscuro);
+  border: 2px solid var(--sobre-tinta);
   background-color: var(--seleccion);
-  color: var(--texto-oscuro);
-  box-shadow: inset 0 0 0 1px var(--texto-oscuro);
+  color: var(--sobre-tinta);
+  box-shadow: inset 0 0 0 1px var(--sobre-tinta);
 }
 
 .papeleta__nombre {

@@ -1,3 +1,9 @@
+const ilustraciones = import.meta.glob<string>('../ilustraciones/*.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
 export interface AvatarProps {
   avatar: string
   nombre?: string
@@ -16,6 +22,7 @@ export function Avatar({
   className,
 }: AvatarProps) {
   const limpio = avatar.trim()
+  const imagen = ilustraciones[`../ilustraciones/${limpio}.svg`]
   const inicial = (limpio[0] ?? nombre?.trim()[0] ?? '?').toUpperCase()
   const clases = ['avatar', `avatar--${tamano}`, className]
     .filter(Boolean)
@@ -23,7 +30,7 @@ export function Avatar({
 
   return (
     <span className={clases} data-avatar={limpio} aria-hidden="true">
-      {inicial}
+      {imagen ? <img src={imagen} alt="" draggable={false} /> : inicial}
     </span>
   )
 }
