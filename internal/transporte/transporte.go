@@ -27,21 +27,25 @@ const (
 // Opciones configura límites y logging del manejador HTTP. Los valores cero
 // usan los valores por defecto documentados.
 type Opciones struct {
-	Logger       *log.Logger
-	LimiteCuerpo int64
-	Rafaga       int
-	Recarga      float64
+	Logger              *log.Logger
+	LimiteCuerpo        int64
+	Rafaga              int
+	Recarga             float64
+	TiempoAutenticacion time.Duration
+	TiempoEscritura     time.Duration
 }
 
 // Handler atiende los endpoints `/api/salas` y mantiene las credenciales
 // privadas de cada sesión. La credencial se guarda solo como huella SHA-256 y
 // queda ligada a su sala, sesión y rol.
 type Handler struct {
-	registro     *salas.Registro
-	logger       *log.Logger
-	limiteCuerpo int64
-	limitador    *limitador
-	credenciales *almacenCredenciales
+	registro            *salas.Registro
+	logger              *log.Logger
+	limiteCuerpo        int64
+	limitador           *limitador
+	credenciales        *almacenCredenciales
+	tiempoAutenticacion time.Duration
+	tiempoEscritura     time.Duration
 }
 
 // Nuevo construye un manejador HTTP sobre el registro de salas indicado.
@@ -52,12 +56,20 @@ func Nuevo(registro *salas.Registro, opciones Opciones) *Handler {
 	if opciones.LimiteCuerpo <= 0 {
 		opciones.LimiteCuerpo = limiteCuerpoPorDefecto
 	}
+	if opciones.TiempoAutenticacion <= 0 {
+		opciones.TiempoAutenticacion = tiempoAutenticacionPorDefecto
+	}
+	if opciones.TiempoEscritura <= 0 {
+		opciones.TiempoEscritura = tiempoEscrituraPorDefecto
+	}
 	return &Handler{
-		registro:     registro,
-		logger:       opciones.Logger,
-		limiteCuerpo: opciones.LimiteCuerpo,
-		limitador:    nuevoLimitador(opciones.Rafaga, opciones.Recarga, registro.Ahora),
-		credenciales: nuevoAlmacenCredenciales(),
+		registro:            registro,
+		logger:              opciones.Logger,
+		limiteCuerpo:        opciones.LimiteCuerpo,
+		limitador:           nuevoLimitador(opciones.Rafaga, opciones.Recarga, registro.Ahora),
+		credenciales:        nuevoAlmacenCredenciales(),
+		tiempoAutenticacion: opciones.TiempoAutenticacion,
+		tiempoEscritura:     opciones.TiempoEscritura,
 	}
 }
 
@@ -68,6 +80,7 @@ const (
 	rutaAltaJugador
 	rutaAltaObservador
 	rutaReanudar
+	rutaWebSocket
 )
 
 type rutaAPI struct {
@@ -95,6 +108,8 @@ func analizarRuta(path string) (rutaAPI, bool) {
 		return rutaAPI{tipo: rutaAltaObservador, pin: pin, operacion: "alta_observador"}, true
 	case "reanudar":
 		return rutaAPI{tipo: rutaReanudar, pin: pin, operacion: "reanudar"}, true
+	case "ws":
+		return rutaAPI{tipo: rutaWebSocket, pin: pin, operacion: "websocket"}, true
 	default:
 		return rutaAPI{}, false
 	}
@@ -123,7 +138,19 @@ func (h *Handler) buscarSala(pin string) (*salas.Sala, bool) {
 // ServeHTTP enruta las peticiones POST del protocolo HTTP de identidad.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ruta, ok := analizarRuta(r.URL.Path)
-	if !ok || r.Method != http.MethodPost {
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if ruta.tipo == rutaWebSocket {
+		if r.Method != http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
+		h.atenderWebSocket(w, r, ruta)
+		return
+	}
+	if r.Method != http.MethodPost {
 		http.NotFound(w, r)
 		return
 	}

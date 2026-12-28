@@ -200,7 +200,7 @@ var mensajesError = map[CodigoError]string{
 	CodigoPartidaFinalizada:     "La partida ya ha finalizado.",
 	CodigoPermisoDenegado:       "No tienes permiso para realizar esta acción.",
 	CodigoFaseInvalida:          "La acción no está permitida en la fase actual.",
-	CodigoTurnoEnPausa:          "El turno está en pausa.",
+	CodigoTurnoEnPausa:          "No se puede votar mientras la partida está en pausa.",
 	CodigoRondaInvalida:         "La ronda indicada no es la ronda activa.",
 	CodigoJugadorNoElegible:     "El jugador no es elegible en esta ronda.",
 	CodigoCandidatoInvalido:     "El candidato no pertenece a esta ronda.",

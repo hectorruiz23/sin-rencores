@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/hectorruiz23/sin-rencores/internal/dominio"
+	"github.com/hectorruiz23/sin-rencores/internal/salas"
 )
 
 const (
@@ -27,6 +28,7 @@ type registroCredencial struct {
 	sesionID  string
 	rol       dominio.Rol
 	jugadorID string
+	sala      *salas.Sala
 }
 
 type almacenCredenciales struct {

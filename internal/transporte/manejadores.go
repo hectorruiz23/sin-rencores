@@ -81,6 +81,7 @@ func (h *Handler) crearSala(w http.ResponseWriter, r *http.Request, ruta rutaAPI
 		sesionID:  sesion.ID,
 		rol:       sesion.Rol,
 		jugadorID: sesion.JugadorID,
+		sala:      sala,
 	})
 	h.responderExito(w, ruta.operacion, http.StatusCreated, respuestaCredencial{
 		Credencial: credencial,
@@ -275,6 +276,7 @@ func (h *Handler) altaJugador(w http.ResponseWriter, r *http.Request, ruta rutaA
 		sesionID:  sesion.ID,
 		rol:       sesion.Rol,
 		jugadorID: sesion.JugadorID,
+		sala:      sala,
 	})
 	h.responderExito(w, ruta.operacion, http.StatusCreated, respuestaCredencial{
 		Credencial: credencial,
@@ -332,6 +334,7 @@ func (h *Handler) altaObservador(w http.ResponseWriter, r *http.Request, ruta ru
 		sesionID:  sesion.ID,
 		rol:       sesion.Rol,
 		jugadorID: sesion.JugadorID,
+		sala:      sala,
 	})
 	h.responderExito(w, ruta.operacion, http.StatusCreated, respuestaCredencial{
 		Credencial: credencial,
@@ -357,7 +360,7 @@ func (h *Handler) reanudar(w http.ResponseWriter, r *http.Request, ruta rutaAPI)
 		return
 	}
 	registro, existe := h.credenciales.buscar(hashCredencial(credencial))
-	if !existe || registro.pin != sala.PIN() {
+	if !existe || registro.pin != sala.PIN() || registro.sala != sala {
 		h.responderError(w, ruta.operacion, dominio.ErrorDeCodigo(dominio.CodigoCredencialInvalida))
 		return
 	}
