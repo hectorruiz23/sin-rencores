@@ -24,6 +24,8 @@ jobs:
       - run: cd web && npx playwright install --with-deps chromium
       - if: github.event_name == 'pull_request' || hashFiles('go.mod') != ''
         run: make verify && make scenario
+      - if: github.event_name == 'pull_request' || hashFiles('go.mod') != ''
+        run: make contenedor
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 15

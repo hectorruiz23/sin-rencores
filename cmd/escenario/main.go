@@ -536,8 +536,12 @@ func comprobarOrigenAjeno(base, pin string) {
 }
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "humo" {
+		ejecutarHumo(strings.TrimRight(os.Args[2], "/"))
+		return
+	}
 	if len(os.Args) != 2 {
-		fallar("uso: escenario <url_base>")
+		fallar("uso: escenario <url_base> | escenario humo <url_base>")
 	}
 	base := strings.TrimRight(os.Args[1], "/")
 	httpc := &clienteHTTP{base: base, http: &http.Client{Timeout: 10 * time.Second}}

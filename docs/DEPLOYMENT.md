@@ -188,6 +188,9 @@ make build-arm64
 file build/sin-rencores-linux-arm64
 make verify
 make scenario
+make contenedor
 ```
 
-`make verify` y `make scenario` no requieren Docker; la construcción de la imagen y `docker compose config` sí requieren un motor Docker o se pueden ejecutar en CI. Ninguna de estas órdenes publica la imagen ni se conecta a la Raspberry.
+`make verify` y `make scenario` no requieren Docker y siguen siendo ejecutables en un runner sin motor de contenedores. La construcción de la imagen, `docker compose config` y `make contenedor` sí requieren Docker.
+
+`make contenedor` construye una imagen nativa para la arquitectura del host y la arranca en un puerto temporal publicado solo en `127.0.0.1`, con raíz de solo lectura, sin capacidades y con `no-new-privileges`. Un `trap` garantiza el apagado por SIGTERM y la retirada del contenedor y de la imagen aunque falle alguna comprobación. La misma comprobación de humo se ejecuta contra el binario en `make scenario`; reutiliza el cliente de `cmd/escenario humo` para validar `/healthz`; que `/`, `/j/{pin}` y una ruta profunda sirvan el mismo HTML y que todos los recursos referenciados de `/assets/` respondan `200` con su tipo; crea una sala con el catálogo embebido y comprueba que la pregunta de la ronda pertenece a ese catálogo; abre WebSocket como anfitrión y como observador y verifica que el observador recibe la actualización de revisión al iniciar la partida; detiene el contenedor con código de salida 0, arranca otro con la misma imagen y comprueba que la sala anterior responde `404 sala_no_encontrada`; y revisa los logs de ambos contenedores para confirmar que no contienen credenciales, cabeceras de autorización ni el PIN completo. En CI, el job `tests` ejecuta `make verify`, `make scenario` y `make contenedor`; el job `container` valida `docker compose config` y construye la imagen `linux/arm64`. Ninguna de estas órdenes publica la imagen ni se conecta a la Raspberry.

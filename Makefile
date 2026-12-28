@@ -3,7 +3,7 @@ GO ?= go
 NPM ?= npm
 BIN := build/sin-rencores
 
-.PHONY: verify scenario deps frontend build build-arm64 clean
+.PHONY: verify scenario contenedor deps frontend build build-arm64 clean
 
 web/node_modules/.ci-stamp: web/package.json web/package-lock.json
 	cd web && $(NPM) ci
@@ -33,6 +33,9 @@ build-arm64: frontend
 scenario: build
 	$(GO) test -count=1 -v -run '^TestIntegracion' ./internal/dominio
 	BIN="$(BIN)" NPM="$(NPM)" ./scripts/scenario.sh
+
+contenedor:
+	./scripts/contenedor.sh
 
 clean:
 	rm -rf build web/dist web/node_modules
