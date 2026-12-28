@@ -117,13 +117,13 @@ func configuracionCreacion(datos []byte) (dominio.Configuracion, *dominio.ErrorD
 		return dominio.Configuracion{}, err
 	}
 
-	return dominio.Configuracion{
+	return aplicarPreguntasEscenario(dominio.Configuracion{
 		Modalidad:        modalidad,
 		TemporizadorS:    temporizador,
 		Anfitrion:        perfil,
 		Fuente:           fuente,
 		PreguntasPropias: propias,
-	}, nil
+	}), nil
 }
 
 func parsearTemporizador(raw json.RawMessage) (*int, *dominio.ErrorDominio) {

@@ -513,8 +513,27 @@ test('genera capturas reproducibles y revisa foco, legibilidad, empates, 20 part
   for (const nombre of IDENTIDADES) {
     expect([...nombre].length).toBeLessThanOrEqual(24)
   }
-  fs.rmSync(DIRECTORIO_CAPTURAS, { recursive: true, force: true })
   fs.mkdirSync(DIRECTORIO_CAPTURAS, { recursive: true })
+  for (const archivo of [
+    'lobby-movil.png',
+    'lobby-tv.png',
+    'votacion-movil.png',
+    'votacion-tv.png',
+    'pausa-movil.png',
+    'pausa-tv.png',
+    'podio-movil.png',
+    'podio-tv.png',
+    'clasificacion-movil.png',
+    'clasificacion-tv.png',
+    'foco-movil.png',
+    'foco-tv.png',
+    'movimiento-reducido-movil.png',
+    'movimiento-reducido-tv.png',
+    'evidencia.json',
+    'clasificacion.txt',
+  ]) {
+    fs.rmSync(path.join(DIRECTORIO_CAPTURAS, archivo), { force: true })
+  }
 
   const urlBase = baseURL ?? URL_BASE_POR_DEFECTO
   const contextos: BrowserContext[] = []
