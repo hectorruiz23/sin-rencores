@@ -352,8 +352,9 @@ type Configuracion struct {
 	PreguntasPropias string
 	// PreguntasConTono es una alternativa explícita a Preguntas y
 	// PreguntasPropias para declarar preguntas base con tono interno opcional.
-	// Está pensada para pruebas y demos locales; el transporte no la rellena y
-	// los aportes de usuarios siempre son neutros.
+	// Está pensada para pruebas y demos locales; el transporte de producción
+	// no la rellena (solo el binario de escenario con -tags escenario usa su
+	// fixture) y los aportes de usuarios siempre son neutros.
 	PreguntasConTono []PreguntaConTono
 	// Fuente elige catálogo, lista propia o mezcla. Vacío equivale a propias si
 	// hay lista propia y a cola vacía si no la hay.

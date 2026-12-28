@@ -4,7 +4,9 @@ import { defineConfig } from '@playwright/test'
 
 const directorio = path.dirname(fileURLToPath(import.meta.url))
 const baseURL = process.env.PLAYWRIGHT_BASE_URL
-const binario = path.resolve(directorio, '../build/sin-rencores')
+const binario =
+  process.env.PLAYWRIGHT_BIN ??
+  path.resolve(directorio, '../build/sin-rencores')
 const outputDir =
   process.env.PLAYWRIGHT_OUTPUT_DIR ??
   path.resolve(directorio, '../build/playwright')

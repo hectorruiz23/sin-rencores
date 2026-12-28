@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "descripcion": "Preguntas de ejemplo con tono prefijado para la partida de demostración del entorno de pruebas. Solo se compilan en el binario de escenario (-tags escenario); el catálogo de producción no cambia y las preguntas aportadas por jugadores siguen siendo neutras.",
+  "preguntas": [
+    {
+      "texto": "¿Quién es más probable que se apunte el mérito de una idea ajena?",
+      "tono": "pulla"
+    },
+    {
+      "texto": "¿Quién es más probable que te cuide cuando estás de bajón?",
+      "tono": "carino"
+    },
+    {
+      "texto": "¿Quién tiene mejor gusto para elegir plan?",
+      "tono": "neutra"
+    }
+  ]
+}
