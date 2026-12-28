@@ -408,3 +408,34 @@ func sesionesPorNombre(t *testing.T, estado Estado) map[string]string {
 	}
 	return resultado
 }
+
+func TestProyectarPlazoUsaMilisegundosCoherentes(t *testing.T) {
+	estado, err := NuevaSala(Configuracion{
+		PIN:           "K7M2QX",
+		Modalidad:     ModalidadAnfitrionJugador,
+		TemporizadorS: intPtr(30),
+		Preguntas:     []string{"¿Pregunta?"},
+		Anfitrion:     &Perfil{Nombre: "Héctor", Avatar: "zorro"},
+	})
+	if err != nil {
+		t.Fatalf("NuevaSala: %v", err)
+	}
+	estado = completarJugadores(t, estado, MinJugadores)
+	inicio := time.Date(2026, 11, 18, 18, 0, 0, 123456789, time.UTC)
+	tr := estado.AplicarEn(inicio, Comando{Nombre: ComandoIniciarPartida, SesionID: estado.AnfitrionSesionID})
+	if !tr.Aceptada {
+		t.Fatalf("inicio rechazado: %+v", tr.Error)
+	}
+	snap, ok := Proyectar(tr.Estado, estado.AnfitrionSesionID, inicio.Add(1500*time.Microsecond))
+	if !ok || snap.Plazo == nil || snap.Plazo.VenceEn == nil || snap.Plazo.RestanteMS == nil {
+		t.Fatalf("snapshot sin plazo: %+v", snap.Plazo)
+	}
+	hora, errHora := time.Parse(time.RFC3339Nano, snap.HoraServidor)
+	vence, errVence := time.Parse(time.RFC3339Nano, *snap.Plazo.VenceEn)
+	if errHora != nil || errVence != nil {
+		t.Fatalf("horas inválidas: %q %q", snap.HoraServidor, *snap.Plazo.VenceEn)
+	}
+	if dif := int(vence.Sub(hora).Milliseconds()); dif != *snap.Plazo.RestanteMS {
+		t.Fatalf("restante_ms=%d no coincide con vence_en - hora_servidor=%d", *snap.Plazo.RestanteMS, dif)
+	}
+}

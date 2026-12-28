@@ -171,7 +171,9 @@ export default function App() {
   }, [])
 
   if (snapshot) {
-    return <Sesion snapshot={snapshot} />
+    return (
+      <Sesion pin={snapshot.sala.pin} snapshotInicial={snapshot} />
+    )
   }
 
   if (salaNoEncontrada !== null) {
