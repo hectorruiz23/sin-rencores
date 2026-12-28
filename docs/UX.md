@@ -713,6 +713,7 @@ Detalles de funcionamiento:
 - Si el WS no está disponible, el fallback HTTP `reanudar` sirve para rehidratar la pantalla, pero los comandos de juego requieren el WS autenticado. Si la conexión se cae mientras hay una acción en curso, la acción queda «pendiente de confirmar» y no se crea otra con distinto `id`.
 - La reconexión válida (autenticar o reanudar con éxito) reinicia la inactividad de la sala, pero no altera el plazo de la ronda ni el tiempo de pausa. El envío de snapshots por sí solo no reinicia la inactividad.
 - La TV observadora usa su propia credencial de observador para reconectarse; sigue sin controles y sin identidad de jugador. Si la TV se enciende de nuevo, entra por PIN como observadora si la sala sigue activa; en `finalizado` no puede hacer un alta nueva, solo reanudar una sesión observadora existente.
+- La implementación de referencia de estas reglas es el cliente tipado y el hook `useSesion` en `web/src/cliente/` (`protocolo.ts`, `http.ts`, `almacen.ts`, `sesion.ts`, `tiempo.ts` y `useSesion.ts`): valida los mensajes con el contrato, aplica solo revisiones crecientes, conserva la credencial temporal por PIN en la pestaña, reintenta con espera creciente, resta tiempo visible desde `hora_servidor` y no decide cierres ni puntuaciones.
 
 ### Cola vacía y espera
 
