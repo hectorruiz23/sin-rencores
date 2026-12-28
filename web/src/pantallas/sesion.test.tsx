@@ -1176,7 +1176,7 @@ describe('reacciones del podio y aspecto persistente', () => {
     expect(
       reconectado.querySelector('.avatar')?.getAttribute('data-aspecto'),
     ).toBe('tirita')
-    expect(reconectado.querySelector('.avatar__aspecto--tirita')).not.toBeNull()
+    expect(reconectado.querySelector('img[src*="/tirita.svg"]')).not.toBeNull()
     expect(
       reconectado.querySelector('.podio__reaccion')?.textContent,
     ).toBe('Recibe un palazo.')
@@ -1288,7 +1288,7 @@ describe('reacciones del podio y aspecto persistente', () => {
       document.querySelectorAll('.lista__elemento .avatar'),
     )
     expect(avataresLobby[0]?.getAttribute('data-aspecto')).toBe('vendas')
-    expect(avataresLobby[0]?.querySelector('.avatar__aspecto--vendas')).not.toBeNull()
+    expect(avataresLobby[0]?.querySelector('img[src*="/vendas.svg"]')).not.toBeNull()
     expect(avataresLobby[1]?.getAttribute('data-aspecto')).toBe('tirita')
     vistaLobby.unmount()
 
@@ -1317,7 +1317,7 @@ describe('reacciones del podio y aspecto persistente', () => {
         ?.getAttribute('data-aspecto'),
     ).toBe('ojo_morado')
     expect(
-      document.querySelector('.papeleta__candidato .avatar__aspecto--ojo_morado'),
+      document.querySelector('.papeleta__candidato img[src*="/ojo_morado.svg"]'),
     ).not.toBeNull()
     vistaTurno.unmount()
 
@@ -1336,13 +1336,13 @@ describe('reacciones del podio y aspecto persistente', () => {
         ?.getAttribute('data-aspecto'),
     ).toBe('vendas')
     expect(
-      document.querySelector('.candidatos-pasivos .avatar__aspecto--vendas'),
+      document.querySelector('.candidatos-pasivos img[src*="/vendas.svg"]'),
     ).not.toBeNull()
     vistaTv.unmount()
 
     const final = finalConRol('jugador', [
       { posicion: 1, nombre: 'Ana', avatar: 'gato', aspecto: 'tirita', aciertos: 2 },
-      { posicion: 2, nombre: 'Bruno', avatar: 'oso', aspecto: 'vendas', aciertos: 1 },
+      { posicion: 2, nombre: 'Bruno', avatar: 'osa', aspecto: 'vendas', aciertos: 1 },
     ])
     render(<VistaSesion {...props(final)} />)
     const avataresFinal = Array.from(
@@ -1352,7 +1352,7 @@ describe('reacciones del podio y aspecto persistente', () => {
       avataresFinal.map((avatar) => avatar.getAttribute('data-aspecto')),
     ).toEqual(['tirita', 'vendas'])
     expect(
-      document.querySelector('.clasificacion-final__avatar .avatar__aspecto--vendas'),
+      document.querySelector('.clasificacion-final__avatar img[src*="/vendas.svg"]'),
     ).not.toBeNull()
   })
 })

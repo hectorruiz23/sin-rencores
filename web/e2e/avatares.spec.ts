@@ -10,6 +10,9 @@ test('las 16 siluetas cargan y el sonido cómico de portada se silencia y persis
 
   const avatares = page.locator('.avatar-opcion .avatar')
   await expect(avatares).toHaveCount(16)
+  await avatares.locator('img').evaluateAll((imagenes) =>
+    Promise.all(imagenes.map((imagen) => (imagen as HTMLImageElement).decode())),
+  )
   const siluetas = await avatares.evaluateAll((nodos) =>
     nodos.map((nodo) => {
       const imagen = nodo.querySelector('img')
@@ -86,6 +89,26 @@ test('con audio bloqueado el interruptor de sonido no falla ni deja errores', as
   expect(errores).toEqual([])
 })
 
+test('la pandilla cambia de ilustración en cada estado sin superponer heridas', async ({ page }) => {
+  await page.goto('/')
+  const imagenes = page.locator('.pandilla img')
+  const vistas = new Set<string>()
+  for (const aspecto of ['feliz', 'tirita', 'ojo_morado', 'vendas', 'alma']) {
+    if (aspecto !== 'feliz') {
+      for (let i = 0; i < 3; i++) await page.mouse.click(10, 10)
+    }
+    await expect(page.locator(`.pandilla [data-aspecto="${aspecto}"]`)).toHaveCount(3)
+    const fuentes = await imagenes.evaluateAll(async (imagenes) =>
+      Promise.all(imagenes.map(async (imagen) => {
+        await (imagen as HTMLImageElement).decode()
+        return (imagen as HTMLImageElement).currentSrc
+      })),
+    )
+    for (const fuente of fuentes) vistas.add(fuente)
+  }
+  expect(vistas.size).toBe(15)
+})
+
 test('las reacciones animan y con movimiento reducido queda la viñeta estática sin tapar la cara', async ({
   page,
 }) => {
@@ -106,14 +129,6 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
       avatar.style.width = '64px'
       avatar.style.height = '64px'
       if (reaccion) avatar.dataset.reaccion = reaccion
-      if (aspecto !== 'feliz') {
-        const capa = document.createElement('span')
-        capa.className = `avatar__aspecto avatar__aspecto--${aspecto}`
-        capa.dataset.forma = aspecto
-        capa.innerHTML =
-          '<svg class="avatar__dibujo" viewBox="-2 -2 124 112"><rect x="66" y="76" width="32" height="13" /></svg>'
-        avatar.appendChild(capa)
-      }
       if (reaccion === 'golpe') {
         const capa = document.createElement('span')
         capa.className = 'avatar__reaccion avatar__reaccion--golpe'
@@ -145,14 +160,6 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
       return avatar
     }
 
-    const aspectos = document.createElement('div')
-    aspectos.id = 'vitrina-aspectos'
-    aspectos.style.cssText =
-      'position:fixed;left:16px;top:16px;display:flex;gap:12px;z-index:9999;padding:12px;background:#fff9ec;'
-    for (const aspecto of ['feliz', 'tirita', 'ojo_morado', 'vendas', 'alma']) {
-      aspectos.appendChild(crear('zorro', aspecto, null))
-    }
-
     const reacciones = document.createElement('div')
     reacciones.id = 'vitrina-reacciones'
     reacciones.style.cssText =
@@ -160,13 +167,10 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
     reacciones.appendChild(crear('gato', 'feliz', 'golpe'))
     reacciones.appendChild(crear('rana', 'vendas', 'carino'))
 
-    document.body.append(aspectos, reacciones)
+    document.body.append(reacciones)
   })
 
   const normal = await page.evaluate(() => {
-    const aspectos = Array.from(
-      document.querySelectorAll('#vitrina-aspectos .avatar'),
-    ) as HTMLElement[]
     const reacciones = Array.from(
       document.querySelectorAll('#vitrina-reacciones .avatar'),
     ) as HTMLElement[]
@@ -184,25 +188,17 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
       }
     }
     return {
-      aspectos: aspectos.map((nodo) => ({
-        aspecto: nodo.dataset.aspecto,
-        forma: nodo.querySelector('.avatar__aspecto')?.getAttribute('data-forma') ?? null,
-        ancho: nodo.getBoundingClientRect().width,
-        alto: nodo.getBoundingClientRect().height,
-      })),
       golpe: {
         palo: estilo(golpe.querySelector('.avatar__palo')),
         impacto: estilo(golpe.querySelector('.avatar__impacto')),
         imagen: estilo(golpe.querySelector('.avatar__imagen')),
         vineta: estilo(golpe.querySelector('.avatar__vineta')),
-        capa: estilo(golpe.querySelector('.avatar__aspecto')),
       },
       carino: {
         corazones: Array.from(carino.querySelectorAll('.avatar__corazon')).map(
           (nodo) => estilo(nodo),
         ),
         imagen: estilo(carino.querySelector('.avatar__imagen')),
-        aspecto: estilo(carino.querySelector('.avatar__aspecto')),
         vineta: estilo(carino.querySelector('.avatar__vineta')),
       },
       texto: document.getElementById('vitrina-reacciones')?.textContent ?? '',
@@ -212,22 +208,6 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
     }
   })
 
-  expect(normal.aspectos.map((item) => item.aspecto)).toEqual([
-    'feliz',
-    'tirita',
-    'ojo_morado',
-    'vendas',
-    'alma',
-  ])
-  for (const aspecto of normal.aspectos) {
-    expect(aspecto.ancho).toBe(64)
-    expect(aspecto.alto).toBe(64)
-    if (aspecto.aspecto === 'feliz') {
-      expect(aspecto.forma).toBeNull()
-    } else {
-      expect(aspecto.forma).toBe(aspecto.aspecto)
-    }
-  }
   expect(normal.golpe.palo?.animationName).toBe('avatar-palo')
   expect(normal.golpe.impacto?.animationName).toBe('avatar-impacto')
   expect(normal.golpe.imagen?.animationName).toBe('avatar-aplastar')
@@ -235,8 +215,6 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
   expect(normal.golpe.impacto?.pointerEvents).toBe('none')
   expect(normal.golpe.vineta?.display).toBe('none')
   expect(normal.carino.imagen?.animationName).toBe('avatar-mimos')
-  expect(normal.carino.aspecto?.animationName).toBe('avatar-retirada')
-  expect(normal.carino.aspecto?.pointerEvents).toBe('none')
   expect(normal.carino.corazones).toHaveLength(3)
   for (const corazon of normal.carino.corazones) {
     expect(corazon?.animationName).toBe('avatar-corazon')
@@ -265,20 +243,20 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
     return {
       palo: estilo(golpe.querySelector('.avatar__palo')),
       impacto: estilo(golpe.querySelector('.avatar__impacto')),
+      imagenCarino: estilo(carino.querySelector('.avatar__imagen')),
       imagenGolpe: estilo(golpe.querySelector('.avatar__imagen')),
       corazones: Array.from(carino.querySelectorAll('.avatar__corazon')).map(
         (nodo) => estilo(nodo),
       ),
-      aspectoCarino: estilo(carino.querySelector('.avatar__aspecto')),
     }
   })
+  expect(despues.imagenCarino?.opacity).toBe('1')
   expect(despues.palo?.opacity).toBe('0')
   expect(despues.impacto?.opacity).toBe('0')
   expect(['none', 'matrix(1, 0, 0, 1, 0, 0)']).toContain(
     despues.imagenGolpe?.transform,
   )
   for (const corazon of despues.corazones) expect(corazon?.opacity).toBe('0')
-  expect(despues.aspectoCarino?.opacity).toBe('0')
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const reducido = await page.evaluate(() => {
@@ -332,7 +310,6 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
         corazones: Array.from(carino.querySelectorAll('.avatar__corazon')).map(
           (nodo) => estilo(nodo),
         ),
-        aspecto: estilo(carino.querySelector('.avatar__aspecto')),
         imagen: estilo(carino.querySelector('.avatar__imagen')),
         vineta: estilo(carino.querySelector('.avatar__vineta')),
         caja: cajaAvatar(carino),
@@ -351,7 +328,6 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
   }
   expect(reducido.golpe.imagen?.animationName).toBe('none')
   expect(reducido.carino.imagen?.animationName).toBe('none')
-  expect(reducido.carino.aspecto?.display).toBe('none')
   for (const [reaccion, caja] of [
     [reducido.golpe, reducido.golpe.caja],
     [reducido.carino, reducido.carino.caja],
@@ -390,14 +366,6 @@ test('el podio sincroniza la reacción con la aparición del ganador y acentúa 
       avatar.dataset.reaccion = reaccion
       avatar.style.width = '64px'
       avatar.style.height = '64px'
-      if (aspecto !== 'feliz') {
-        const capa = document.createElement('span')
-        capa.className = `avatar__aspecto avatar__aspecto--${aspecto}`
-        capa.dataset.forma = aspecto
-        capa.innerHTML =
-          '<svg class="avatar__dibujo" viewBox="-2 -2 124 112"><rect x="66" y="76" width="32" height="13" /></svg>'
-        avatar.appendChild(capa)
-      }
       const reaccionCapa = document.createElement('span')
       reaccionCapa.className = `avatar__reaccion avatar__reaccion--${reaccion}`
       if (reaccion === 'golpe') {
@@ -463,10 +431,8 @@ test('el podio sincroniza la reacción con la aparición del ganador y acentúa 
       golpePalo: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__palo'),
       golpeImpacto: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__impacto'),
       golpeImagen: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__imagen'),
-      golpeAspecto: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__aspecto'),
       golpeReaccion: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__reaccion'),
       carinoImagen: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__imagen'),
-      carinoAspecto: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__aspecto'),
       carinoReaccion: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__reaccion'),
       carinoCorazon1: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__corazon--1'),
       carinoCorazon2: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__corazon--2'),
@@ -480,21 +446,17 @@ test('el podio sincroniza la reacción con la aparición del ganador y acentúa 
   expect(datos.golpePalo?.animationName).toBe('avatar-palo')
   expect(datos.golpeImpacto?.animationName).toBe('avatar-impacto')
   expect(datos.golpeImagen?.animationName).toBe('avatar-aplastar')
-  expect(datos.golpeAspecto?.animationName).toBe('avatar-aplastar')
   expect(datos.golpePalo?.animationDelay).toBe('1.84s')
   expect(datos.golpeImpacto?.animationDelay).toBe('1.84s')
   expect(datos.golpeImagen?.animationDelay).toBe('1.84s')
-  expect(datos.golpeAspecto?.animationDelay).toBe('1.84s')
   expect(datos.golpeReaccion?.scale).toBe('1.12')
   expect(parseFloat(datos.golpePalo?.animationDelay ?? '0')).toBeGreaterThanOrEqual(
     parseFloat(datos.entrada?.animationDelay ?? '0'),
   )
 
   expect(datos.carinoImagen?.animationName).toBe('avatar-mimos')
-  expect(datos.carinoAspecto?.animationName).toBe('avatar-retirada')
   expect(datos.carinoCorazon1?.animationName).toBe('avatar-corazon')
   expect(datos.carinoImagen?.animationDelay).toBe('1.84s')
-  expect(datos.carinoAspecto?.animationDelay).toBe('1.84s')
   expect(datos.carinoCorazon1?.animationDelay).toBe('1.84s')
   expect(datos.carinoCorazon2?.animationDelay).toBe('1.96s')
   expect(datos.carinoCorazon3?.animationDelay).toBe('2.08s')
@@ -521,7 +483,6 @@ test('el podio sincroniza la reacción con la aparición del ganador y acentúa 
       golpeImpacto: estilo(golpe.querySelector('.avatar__impacto')),
       golpeVineta: estilo(golpe.querySelector('.avatar__vineta')),
       carinoCorazon: estilo(carino.querySelector('.avatar__corazon')),
-      carinoAspecto: estilo(carino.querySelector('.avatar__aspecto')),
       carinoVineta: estilo(carino.querySelector('.avatar__vineta')),
     }
   })
@@ -529,7 +490,6 @@ test('el podio sincroniza la reacción con la aparición del ganador y acentúa 
   expect(reducido?.golpePalo?.display).toBe('none')
   expect(reducido?.golpeImpacto?.display).toBe('none')
   expect(reducido?.carinoCorazon?.display).toBe('none')
-  expect(reducido?.carinoAspecto?.display).toBe('none')
   expect(reducido?.golpeVineta?.display).not.toBe('none')
   expect(reducido?.carinoVineta?.display).not.toBe('none')
   expect(reducido?.golpePalo?.animationName).toBe('none')
