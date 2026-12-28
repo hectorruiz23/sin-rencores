@@ -482,6 +482,32 @@ describe('Avatar: aspectos y reacciones', () => {
     expect(avatar?.textContent).toBe('')
   })
 
+  it('dibuja una mirada de desconfianza estática y distinta para la rana', () => {
+    const { container, rerender } = render(
+      <Avatar avatar="zorro" desconfianza />,
+    )
+    const avatar = container.querySelector('.avatar')
+    expect(avatar?.getAttribute('data-desconfianza')).toBe('true')
+    expect(avatar?.textContent).toBe('')
+    const capa = container.querySelector('.avatar__desconfianza')
+    expect(capa?.querySelector('svg path')?.getAttribute('d')).toBe(
+      'M28 48L48 56M92 48L72 56',
+    )
+
+    rerender(<Avatar avatar="rana" desconfianza />)
+    expect(
+      container
+        .querySelector('.avatar__desconfianza svg path')
+        ?.getAttribute('d'),
+    ).toBe('M22 26L45 33M98 26L75 33')
+
+    rerender(<Avatar avatar="zorro" />)
+    expect(
+      container.querySelector('.avatar')?.getAttribute('data-desconfianza'),
+    ).toBeNull()
+    expect(container.querySelector('.avatar__desconfianza')).toBeNull()
+  })
+
   it('para cariño suelta corazones y retira las heridas del aspecto', () => {
     const { container, rerender } = render(
       <Avatar
