@@ -51,6 +51,7 @@ Los valores iniciales completos están en [PRODUCT.md](PRODUCT.md#valores-inicia
   - Una baja sigue siendo elegible en el turno ya abierto: permanece en los candidatos y votantes congelados de esa ronda y, si se reconecta dentro del turno, puede votar o cambiar su voto. Si cuando se abre la siguiente ronda sigue ausente, queda excluida de sus candidatos y votantes; reconectar después no la incorpora retroactivamente a esa ronda, pero sí a la siguiente. Un alta nueva empieza siempre con 0 aciertos y no recibe puntos retroactivos.
   - Si cae la conexión del anfitrión durante un turno abierto, el servidor pausa automáticamente la ronda con el tiempo restante congelado; la reconexión no la reanuda sola y exige que el anfitrión envíe `reanudar` manualmente. La pausa conserva los votos y el restante. Si cae otro jugador, la ronda no se cancela automáticamente; en una ronda ilimitada el anfitrión puede saltarla para no quedarse bloqueado.
   - Una conexión nueva con la misma credencial sustituye a la anterior, que recibe el cierre `4409`; el cierre tardío del socket viejo no expulsa a la nueva ni la desconecta.
+  - En el lobby la fila de un jugador desconectado se conserva, pero deja de contar como jugador activo para el mínimo de inicio hasta que vuelva a autenticar con su credencial; las listas congeladas de una ronda abierta no cambian por una baja.
 
 ## Cola de preguntas
 

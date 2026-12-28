@@ -818,3 +818,83 @@ func TestWebSocketCaidaHostPausaReconexionYReemplazo(t *testing.T) {
 	}
 	_ = host
 }
+
+func TestWebSocketBajasYReconexionEnLobbyAfectanInicio(t *testing.T) {
+	e := nuevoEntornoPrueba(t, Opciones{TiempoAutenticacion: time.Second})
+	srv := httptest.NewServer(e.handler)
+	defer srv.Close()
+
+	host, hostSnap := crearSalaPrueba(t, e,
+		`{"modalidad":"anfitrion_jugador","perfil":{"nombre":"Héctor","avatar":"zorro"}}`)
+	pin := hostSnap.Sala.Pin
+	ana, _ := unirJugadorPrueba(t, e, pin, `{"nombre":"Ana","avatar":"gato"}`)
+	bruno, _ := unirJugadorPrueba(t, e, pin, `{"nombre":"Bruno","avatar":"buho"}`)
+	obs1, _ := unirObservadorPrueba(t, e, pin)
+	obs2, _ := unirObservadorPrueba(t, e, pin)
+
+	wsHost := conectarWSPrueba(t, srv, pin, host.Credencial)
+	wsAna := conectarWSPrueba(t, srv, pin, ana.Credencial)
+	wsBruno := conectarWSPrueba(t, srv, pin, bruno.Credencial)
+	wsObs1 := conectarWSPrueba(t, srv, pin, obs1.Credencial)
+	wsObs2 := conectarWSPrueba(t, srv, pin, obs2.Credencial)
+
+	// Tres jugadores (anfitrión incluido) y dos observadores: el mínimo se
+	// cumple y los observadores no ocupan plaza.
+	inicial := wsHost.recibirSnapshot(t, 5)
+	if inicial.Tu.Controles == nil || !inicial.Tu.Controles.Iniciar {
+		t.Fatalf("con 3 jugadores activos el anfitrión debe poder iniciar: %+v", inicial.Tu.Controles)
+	}
+	if len(inicial.Lobby.Jugadores) != 3 {
+		t.Fatalf("jugadores en lobby = %d, esperaba 3", len(inicial.Lobby.Jugadores))
+	}
+	for _, c := range []*clienteWSPrueba{wsAna, wsBruno, wsObs1, wsObs2} {
+		c.recibirSnapshot(t, 5)
+	}
+
+	// Baja en vivo de un jugador: todos reciben la revisión nueva y el
+	// anfitrión pierde el control de inicio sin perder la identidad del
+	// jugador en el lobby.
+	if err := wsBruno.conn.Close(websocket.StatusNormalClosure, "baja"); err != nil {
+		t.Fatalf("cerrar conexión de Bruno: %v", err)
+	}
+	bajaHost := wsHost.recibirSnapshot(t, 6)
+	if bajaHost.Tu.Controles == nil || bajaHost.Tu.Controles.Iniciar {
+		t.Fatalf("con 2 jugadores activos no debe ofrecerse iniciar: %+v", bajaHost.Tu.Controles)
+	}
+	if len(bajaHost.Lobby.Jugadores) != 3 {
+		t.Fatalf("la baja no borra la identidad del jugador: %+v", bajaHost.Lobby.Jugadores)
+	}
+	for _, c := range []*clienteWSPrueba{wsAna, wsObs1, wsObs2} {
+		snap := c.recibirSnapshot(t, 6)
+		if snap.Tu.Rol == dominio.RolObservador && snap.Tu.Controles != nil {
+			t.Fatalf("un observador recibió controles tras la baja")
+		}
+	}
+
+	// Reconexión con la misma credencial: no duplica identidad ni jugador y
+	// vuelve a habilitar el inicio.
+	wsBruno2 := conectarWSPrueba(t, srv, pin, bruno.Credencial)
+	reconectadoHost := wsHost.recibirSnapshot(t, 7)
+	if reconectadoHost.Tu.Controles == nil || !reconectadoHost.Tu.Controles.Iniciar {
+		t.Fatalf("con 3 jugadores activos tras reconectar debe poder iniciarse: %+v", reconectadoHost.Tu.Controles)
+	}
+	if len(reconectadoHost.Lobby.Jugadores) != 3 {
+		t.Fatalf("la reconexión duplicó jugadores: %+v", reconectadoHost.Lobby.Jugadores)
+	}
+	for _, c := range []*clienteWSPrueba{wsAna, wsObs1, wsObs2} {
+		c.recibirSnapshot(t, 7)
+	}
+	reconectado := wsBruno2.recibirSnapshot(t, 7)
+	if reconectado.Tu.Rol != dominio.RolJugador || reconectado.Tu.Jugador == nil || reconectado.Tu.Jugador.Nombre != "Bruno" {
+		t.Fatalf("snapshot de Bruno reconectado inesperado: %+v", reconectado.Tu)
+	}
+
+	// La baja de un observador no altera el mínimo de jugadores del anfitrión.
+	if err := wsObs2.conn.Close(websocket.StatusNormalClosure, "baja observador"); err != nil {
+		t.Fatalf("cerrar conexión del segundo observador: %v", err)
+	}
+	sinObservador := wsHost.recibirSnapshot(t, 8)
+	if len(sinObservador.Lobby.Jugadores) != 3 || sinObservador.Tu.Controles == nil || !sinObservador.Tu.Controles.Iniciar {
+		t.Fatalf("la baja de un observador no debe afectar al lobby ni al inicio: %+v", sinObservador)
+	}
+}

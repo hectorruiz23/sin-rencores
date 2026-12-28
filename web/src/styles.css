@@ -880,6 +880,128 @@ select {
   }
 }
 
+/* Lobby, invitación, compositor y fases */
+
+.invitacion {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background-color: var(--superficie);
+}
+
+.invitacion__qr {
+  min-width: 0;
+}
+
+.codigo-qr {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+}
+
+.invitacion__datos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.invitacion__datos p {
+  margin: 0;
+}
+
+.invitacion__datos .sala-pin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem;
+}
+
+.invitacion__datos .sala-url {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.invitacion__ayuda,
+.invitacion__estado {
+  color: var(--texto-secundario);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.invitacion__estado[role='alert'] {
+  color: var(--peligro);
+}
+
+.invitacion__copiar {
+  width: 100%;
+}
+
+.compositor-pregunta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.compositor-pregunta__panel {
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background-color: var(--superficie);
+}
+
+.compositor-pregunta__exito {
+  margin: 0;
+  color: var(--seleccion);
+  font-weight: 600;
+}
+
+.lobby-controles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ronda-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ronda-numero {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.aviso-pausa {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background-color: var(--superficie);
+  font-weight: 600;
+}
+
+.pregunta-activa {
+  margin: 0;
+  max-width: 36ch;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+
 /* Televisión y pantallas grandes (referencia 1920×1080) */
 
 @media (min-width: 1024px) {
@@ -1011,6 +1133,49 @@ select {
 
   .sala-pin__valor {
     font-size: 112px;
+  }
+
+  .invitacion {
+    grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+    gap: 2rem;
+    padding: 1.5rem;
+  }
+
+  .sala-url code {
+    font-size: 28px;
+    overflow-wrap: anywhere;
+  }
+
+  .invitacion__ayuda,
+  .invitacion__estado {
+    font-size: 24px;
+  }
+
+  .invitacion__copiar {
+    width: auto;
+    align-self: flex-start;
+  }
+
+  .sesion--observador .lista--columnas {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pregunta-activa {
+    max-width: 60ch;
+    font-size: 52px;
+    line-height: 1.22;
+  }
+
+  .ronda-numero {
+    font-size: 28px;
+  }
+
+  .compositor-pregunta__panel {
+    padding: 1.5rem;
+  }
+
+  .compositor-pregunta__exito {
+    font-size: 28px;
   }
 }
 
