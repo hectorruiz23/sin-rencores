@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "caso": "final",
+  "descripcion": "El anfitrión jugador finaliza desde el resultado ya revelado de la sala ilimitada anterior. Se conserva la puntuación de la ronda cerrada y el snapshot terminal muestra la clasificación por aciertos (los tres jugadores con 1 acierto comparten la posición 1 y los dos con 0 comparten la 4, en orden de entrada). Todos los controles quedan desactivados y no se expone ningún secreto, voto individual ni pregunta pendiente.",
+  "entrada": {
+    "transporte": "ws",
+    "ruta": "/api/salas/K7M2QX/ws",
+    "mensaje": {
+      "tipo": "comando",
+      "id": "cmd-13",
+      "nombre": "finalizar",
+      "ronda_id": null,
+      "version": 12,
+      "datos": {}
+    }
+  },
+  "salida": {
+    "mensajes": [
+      {
+        "tipo": "confirmacion",
+        "id": "cmd-13",
+        "comando": "finalizar",
+        "ronda_id": null,
+        "revision": 13
+      },
+      {
+        "tipo": "snapshot",
+        "revision": 13,
+        "hora_servidor": "2026-11-18T18:00:55.000Z",
+        "fase": "finalizado",
+        "sala": {
+          "pin": "K7M2QX",
+          "modalidad": "anfitrion_jugador",
+          "temporizador_s": null,
+          "url_publica": "/j/K7M2QX"
+        },
+        "plazo": null,
+        "pausa": {
+          "activa": false,
+          "desde": null
+        },
+        "lobby": null,
+        "ronda": null,
+        "resultado": null,
+        "clasificacion": [
+          {
+            "posicion": 1,
+            "nombre": "Héctor",
+            "avatar": "zorro",
+            "aciertos": 1
+          },
+          {
+            "posicion": 1,
+            "nombre": "María",
+            "avatar": "lechuza",
+            "aciertos": 1
+          },
+          {
+            "posicion": 1,
+            "nombre": "Laura",
+            "avatar": "tortuga",
+            "aciertos": 1
+          },
+          {
+            "posicion": 4,
+            "nombre": "Pablo",
+            "avatar": "oso",
+            "aciertos": 0
+          },
+          {
+            "posicion": 4,
+            "nombre": "Carlos",
+            "avatar": "gato",
+            "aciertos": 0
+          }
+        ],
+        "tu": {
+          "rol": "anfitrion_jugador",
+          "jugador": {
+            "id": "j-hector",
+            "nombre": "Héctor",
+            "avatar": "zorro"
+          },
+          "voto": null,
+          "puede_votar": false,
+          "puede_aportar": false,
+          "controles": {
+            "iniciar": false,
+            "pausar": false,
+            "reanudar": false,
+            "saltar": false,
+            "cerrar_ronda": false,
+            "siguiente": false,
+            "finalizar": false
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "caso": "error",
+  "descripcion": "Un jugador intenta cambiar su voto durante la pausa. El servidor rechaza el comando sin modificar el estado ni la revisión (9), devuelve un error estable en español solo a quien lo envió y no expone votos, autores ni secretos.",
+  "entrada": {
+    "transporte": "ws",
+    "ruta": "/api/salas/K7M2QX/ws",
+    "mensaje": {
+      "tipo": "comando",
+      "id": "cmd-7",
+      "nombre": "cambiar_voto",
+      "ronda_id": "r-1",
+      "version": 9,
+      "datos": {
+        "candidato_id": "j-carlos"
+      }
+    }
+  },
+  "salida": {
+    "mensajes": [
+      {
+        "tipo": "error",
+        "id": "cmd-7",
+        "codigo": "turno_en_pausa",
+        "mensaje": "No se puede votar mientras la partida está en pausa.",
+        "revision": 9,
+        "reintentable": true
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # Reglas del juego — Sin Rencores
 
-Este documento fija el contrato de juego de Sin Rencores: roles, fases, cola de preguntas, votación, pausa, cierre, podio, finalización y privacidad. El alcance de producto y los valores iniciales están en [PRODUCT.md](PRODUCT.md). Los ejemplos verificables están en [testdata/partidas.json](../testdata/partidas.json).
+Este documento fija el contrato de juego de Sin Rencores: roles, fases, cola de preguntas, votación, pausa, cierre, podio, finalización y privacidad. El alcance de producto y los valores iniciales están en [PRODUCT.md](PRODUCT.md); la arquitectura interna y los mensajes de red en [ARCHITECTURE.md](ARCHITECTURE.md) y [PROTOCOL.md](PROTOCOL.md). Los ejemplos verificables están en [testdata/partidas.json](../testdata/partidas.json) y [testdata/protocol/alta.json](../testdata/protocol/alta.json) (con el resto de casos en `testdata/protocol/`).
 
 ## Roles y permisos
 
@@ -141,4 +141,4 @@ Los ejemplos compartidos viven en [testdata/partidas.json](../testdata/partidas.
 | `unanimidad` | Los cuatro jugadores votan a Carla | Podio Carla 100 %; puntos 1/1/1/1 |
 | `un_voto_por_candidato` | Cada uno de los cinco recibe un voto (20 % cada uno) | Podio Héctor, María y Pablo al 20 % por orden de entrada; los cinco votantes aciertan un líder empatado y suman 1 |
 
-La validación de este JSON y de los enlaces de la documentación se ejecuta en `make verify` mediante [testdata_test.go](../testdata_test.go), [docs_test.go](../docs_test.go) y [partidas.test.ts](../web/src/partidas.test.ts). Esta tarjeta no añade lógica de aplicación: solo documentación, ejemplos y comprobaciones de validez.
+La validación de este JSON, de los ejemplos de protocolo y de los enlaces de la documentación se ejecuta en `make verify` mediante [testdata_test.go](../testdata_test.go), [protocol_test.go](../protocol_test.go), [docs_test.go](../docs_test.go), [partidas.test.ts](../web/src/partidas.test.ts) y [protocol.test.ts](../web/src/protocol.test.ts). El contrato de mensajes no añade lógica de aplicación: solo documentación, ejemplos y comprobaciones de validez.
