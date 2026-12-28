@@ -1,0 +1,260 @@
+{
+  "vista": "revisión visual SR-25",
+  "resoluciones": {
+    "movil": "360x800",
+    "tv": "1920x1080"
+  },
+  "participantes": 20,
+  "identidades": [
+    "Marta",
+    "María Fernanda de Vega",
+    "Pablo Alejandro Martínez",
+    "Carla",
+    "Diego",
+    "Elena",
+    "Fabio",
+    "Gabi",
+    "Hugo",
+    "Irene",
+    "Jaime",
+    "Kira",
+    "Luis",
+    "Mabel",
+    "Nico",
+    "Olga",
+    "Laura Isabela Gómez",
+    "Quique",
+    "Rosa",
+    "Tania"
+  ],
+  "pregunta_larga": {
+    "caracteres": 193,
+    "texto": "Cuando el grupo lleva más de una hora esperando y nadie se decide por un restaurante, ¿quién suele sacar el móvil, proponer una opción concreta y ponerse en marcha aunque el resto siga dudando?"
+  },
+  "podio": [
+    {
+      "nombre": "Marta",
+      "porcentaje": 25
+    },
+    {
+      "nombre": "María Fernanda de Vega",
+      "porcentaje": 25
+    },
+    {
+      "nombre": "Pablo Alejandro Martínez",
+      "porcentaje": 25
+    }
+  ],
+  "clasificacion": [
+    {
+      "posicion": 1,
+      "nombre": "Marta",
+      "aciertos": 2
+    },
+    {
+      "posicion": 1,
+      "nombre": "María Fernanda de Vega",
+      "aciertos": 2
+    },
+    {
+      "posicion": 1,
+      "nombre": "Pablo Alejandro Martínez",
+      "aciertos": 2
+    },
+    {
+      "posicion": 4,
+      "nombre": "Carla",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Diego",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Elena",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Fabio",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Gabi",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Hugo",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Irene",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Jaime",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Kira",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Luis",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Mabel",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Nico",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Olga",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Laura Isabela Gómez",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Quique",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Rosa",
+      "aciertos": 1
+    },
+    {
+      "posicion": 4,
+      "nombre": "Tania",
+      "aciertos": 1
+    }
+  ],
+  "ganadores": [
+    "Marta",
+    "María Fernanda de Vega",
+    "Pablo Alejandro Martínez"
+  ],
+  "medidas": {
+    "movil": {
+      "lobby": {
+        "desplazable": true,
+        "items": 20
+      },
+      "papeleta": {
+        "desplazable": true,
+        "candidatos": 20,
+        "relleno": 8
+      },
+      "clasificacionDesplazable": true
+    },
+    "tv": {
+      "lobby": {
+        "ancho": 1920,
+        "alto": 1080,
+        "scrollAlto": 1080,
+        "cuerpoAlto": 1080,
+        "scrollAncho": 1920,
+        "fondo": 978.21875
+      },
+      "votacion": {
+        "ancho": 1920,
+        "alto": 1080,
+        "scrollAlto": 1080,
+        "cuerpoAlto": 1080,
+        "scrollAncho": 1920,
+        "fondo": 802.015625
+      },
+      "pausa": {
+        "ancho": 1920,
+        "alto": 1080,
+        "scrollAlto": 1080,
+        "cuerpoAlto": 1080,
+        "scrollAncho": 1920,
+        "fondo": 852.203125
+      },
+      "podio": {
+        "ancho": 1920,
+        "alto": 1080,
+        "scrollAlto": 1080,
+        "cuerpoAlto": 1080,
+        "scrollAncho": 1920,
+        "fondo": 896.40625
+      },
+      "clasificacion": {
+        "ancho": 1920,
+        "alto": 1080,
+        "scrollAlto": 1080,
+        "cuerpoAlto": 1080,
+        "scrollAncho": 1920,
+        "fondo": 872.25
+      }
+    }
+  },
+  "comprobaciones": {
+    "veinteParticipantes": true,
+    "textosLargosCompletos": true,
+    "empatesMismoTratamiento": true,
+    "focoVisibleSinRecorte": {
+      "movil": {
+        "ancho": 3,
+        "desplazamiento": 3,
+        "color": "rgb(65, 36, 187)"
+      },
+      "tv": {
+        "ancho": 3,
+        "desplazamiento": 3,
+        "color": "rgb(65, 36, 187)"
+      }
+    },
+    "movimientoReducido": {
+      "movil": [
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none",
+        "0s|none"
+      ],
+      "tv": [
+        "0s|none"
+      ]
+    },
+    "sinCredencialesEnDom": true
+  }
+}
