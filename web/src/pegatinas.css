@@ -119,7 +119,7 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
 }
 .pregunta-activa { line-height: 1.1; max-width: 100%; }
 .pregunta-activa:not(.podio__pregunta) { font-size: clamp(1.55rem,7.6vw,2.3rem); }
-.papeleta__candidatos { gap: 12px; padding: 5px 5px 10px; }
+.papeleta__candidatos { gap: 12px; padding: 8px 8px 10px; }
 .papeleta__candidato {
   position: relative;
   flex-direction: column;
