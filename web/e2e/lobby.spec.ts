@@ -205,6 +205,12 @@ test('lobby sincroniza altas y bajas, invita con QR local y deja la TV sin contr
       expect(medidas.documento).toBeLessThanOrEqual(medidas.viewport)
       expect(medidas.cuerpo).toBeLessThanOrEqual(medidas.viewport)
     }
+    await tv2.setViewportSize({ width: 1280, height: 720 })
+    const lineas = await tv2.locator('.lista__nombre').first().evaluate((elemento) =>
+      elemento.getBoundingClientRect().height / parseFloat(getComputedStyle(elemento).lineHeight),
+    )
+    expect(lineas).toBeLessThan(1.1)
+
     await host.screenshot({
       path: testInfo.outputPath('lobby-movil.png'),
       fullPage: true,

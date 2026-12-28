@@ -17,7 +17,7 @@ export const AVATARES: readonly OpcionAvatar[] = [
   { id: 'conejo', etiqueta: 'Conejo' },
   { id: 'pato', etiqueta: 'Pato' },
   { id: 'rana', etiqueta: 'Rana' },
-  { id: 'zebra', etiqueta: 'Zebra' },
+  { id: 'zebra', etiqueta: 'Cebra' },
   { id: 'pulpo', etiqueta: 'Pulpo' },
   { id: 'aguila', etiqueta: 'Águila' },
   { id: 'tortuga', etiqueta: 'Tortuga' },

@@ -826,6 +826,13 @@ test('recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, 
         pagina.getByRole('heading', { name: 'Resultado de la ronda' }),
       ).toBeVisible()
     }
+    await expect(tv.locator('.podio')).toHaveAttribute('data-revelar', 'true')
+    await expect(tv.locator('.podio')).toHaveAttribute('data-centrar', 'true')
+    await tv.screenshot({
+      path: testInfo.outputPath('pegatinas-tv.png'),
+      animations: 'disabled',
+      fullPage: true,
+    })
     const podioRonda1 = [
       { nombre: 'María', porcentaje: 60 },
       { nombre: 'Héctor', porcentaje: 20 },
@@ -898,6 +905,7 @@ test('recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, 
     }
     await tv.screenshot({
       path: testInfo.outputPath('multijugador-tv.png'),
+      animations: 'disabled',
       fullPage: true,
     })
 

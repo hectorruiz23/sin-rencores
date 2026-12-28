@@ -212,6 +212,14 @@ export function VistaSesion({
   const puedeAportar =
     snapshot.tu.puede_aportar && !esObservador && snapshot.fase !== 'finalizado'
   const conectado = estado === 'conectado'
+  // Un resultado restaurado tras recargar se muestra directamente.
+  const [mostrarRevelacion, setMostrarRevelacion] = useState(false)
+  useEffect(() => {
+    if (!conectado || snapshot.fase !== 'resultado') {
+      setMostrarRevelacion(conectado && (snapshot.fase === 'turno_abierto' || snapshot.fase === 'pausa'))
+    }
+  }, [conectado, snapshot.fase])
+
   const rondaIdActual = snapshot.ronda?.id ?? null
 
   useEffect(() => {
@@ -440,7 +448,9 @@ export function VistaSesion({
               conservan.
             </p>
           )}
-          <p className="pregunta-activa">{ronda.pregunta}</p>
+          <p className="pregunta-activa" data-larga={ronda.pregunta.length > 95}>
+            {ronda.pregunta}
+          </p>
           {esTardio && (
             <p className="aviso-tardio" role="status">
               Entraste tarde: en esta ronda no votas; sí en la siguiente.
@@ -494,6 +504,7 @@ export function VistaSesion({
       return (
         <>
           <Podio
+            animar={mostrarRevelacion && conectado}
             pregunta={resultado.pregunta}
             entradas={resultado.podio}
           />
@@ -533,9 +544,6 @@ export function VistaSesion({
       return (
         <>
           <ClasificacionFinal entradas={clasificacion} />
-          <p className="notice">
-            Sala en solo lectura. No hay más rondas ni revancha en esta sala.
-          </p>
           <p className="final-salida">
             <a
               className="boton boton--secundario boton--grande"
