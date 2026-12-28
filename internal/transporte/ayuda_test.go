@@ -45,12 +45,35 @@ func (r *relojPrueba) avanzar(d time.Duration) {
 	r.ahora = r.ahora.Add(d)
 }
 
+type bufferSeguro struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *bufferSeguro) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *bufferSeguro) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func (b *bufferSeguro) Bytes() []byte {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]byte(nil), b.buf.Bytes()...)
+}
+
 type entornoPrueba struct {
 	t        *testing.T
 	handler  *Handler
 	registro *salas.Registro
 	reloj    *relojPrueba
-	logs     *bytes.Buffer
+	logs     *bufferSeguro
 }
 
 func nuevoEntornoPrueba(t *testing.T, opciones Opciones) *entornoPrueba {
@@ -58,7 +81,7 @@ func nuevoEntornoPrueba(t *testing.T, opciones Opciones) *entornoPrueba {
 	reloj := &relojPrueba{ahora: time.Date(2026, 11, 18, 18, 0, 0, 0, time.UTC)}
 	registro := salas.Nuevo(salas.Opciones{Reloj: reloj})
 	t.Cleanup(registro.Cerrar)
-	logs := &bytes.Buffer{}
+	logs := &bufferSeguro{}
 	if opciones.Logger == nil {
 		opciones.Logger = log.New(logs, "", 0)
 	}

@@ -213,6 +213,20 @@ fi
 grep -q 'operacion=crear_sala' "$workdir/server.err" ||
   fail "el servidor no registró los metadatos de las peticiones HTTP"
 
+# Recorrido WebSocket real contra el mismo binario: dos salas, votos y cambio,
+# privacidad de confirmaciones y snapshots, rechazos de control y límites.
+if ! (cd "$repo_dir" && go run ./cmd/escenario "$base_url"); then
+  fail "el recorrido WebSocket real falló"
+fi
+if grep -qE 'sr_[A-Za-z0-9_-]{43,}' "$workdir/server.err"; then
+  fail "los logs del servidor contienen una credencial tras el recorrido WebSocket"
+fi
+if grep -qE 'Bearer|Authorization' "$workdir/server.err"; then
+  fail "los logs del servidor contienen cabeceras tras el recorrido WebSocket"
+fi
+grep -q 'operacion=websocket' "$workdir/server.err" ||
+  fail "el servidor no registró los metadatos de las conexiones WebSocket"
+
 if ! (cd web && \
   PLAYWRIGHT_BASE_URL="$base_url" \
   PLAYWRIGHT_OUTPUT_DIR="$repo_dir/build/capturas" \
@@ -231,4 +245,4 @@ fi
 wait "$server_pid" 2>/dev/null || true
 server_pid=""
 
-echo "scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), /api fuera de la SPA y SPA real en Chromium (móvil y TV, creación con ambas modalidades, alta por PIN y enlace tras refrescar, observador sin perfil y errores con datos conservados)"
+echo "scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), WebSocket real (dos salas, voto cambiable, confirmaciones privadas, control denegado, cierre y avance, privacidad JSON, origen ajeno y frame gigante), /api fuera de la SPA y SPA real en Chromium (móvil y TV, creación con ambas modalidades, alta por PIN y enlace tras refrescar, observador sin perfil y errores con datos conservados)"

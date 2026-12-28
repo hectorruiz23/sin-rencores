@@ -62,6 +62,7 @@ type Suscripcion struct {
 	sesionID string
 	cola     chan Aviso
 	C        <-chan Aviso
+	fin      chan struct{}
 
 	mu      sync.Mutex
 	cerrada bool
@@ -76,7 +77,14 @@ func nuevaSuscripcion(sala *Sala, id uint64, sesionID string, capacidad int) *Su
 		sesionID: sesionID,
 		cola:     cola,
 		C:        cola,
+		fin:      make(chan struct{}),
 	}
+}
+
+// Fin se cierra cuando la suscripción deja de estar activa, sea por
+// reemplazo, saturación, cierre de la sala o desuscripción del cliente.
+func (s *Suscripcion) Fin() <-chan struct{} {
+	return s.fin
 }
 
 // Motivo devuelve el motivo de cierre cuando la suscripción ya está cerrada.
@@ -117,6 +125,7 @@ func (s *Suscripcion) cerrar(motivo MotivoCierre) {
 	}
 	s.cerrada = true
 	s.motivo = motivo
+	close(s.fin)
 	close(s.cola)
 }
 
@@ -153,6 +162,7 @@ type Sala struct {
 	suscripciones        map[uint64]*Suscripcion
 	porSesion            map[string]*Suscripcion
 	siguienteSuscripcion uint64
+	idempotencia         map[string]*ventanaIdempotencia
 }
 
 type tipoEvento int
@@ -175,6 +185,7 @@ const (
 type evento struct {
 	tipo          tipoEvento
 	comando       dominio.Comando
+	solicitud     *SolicitudComando
 	alta          dominio.SolicitudAltaJugador
 	sesionID      string
 	generacion    uint64
@@ -185,6 +196,7 @@ type evento struct {
 
 type respuesta struct {
 	transicion  dominio.Transicion
+	resultado   ResultadoComando
 	estado      dominio.Estado
 	suscripcion *Suscripcion
 	vivo        bool
@@ -205,6 +217,7 @@ func nuevaSala(registro *Registro, pin string, partida *dominio.Partida, reloj R
 		revision:      partida.Estado().Revision,
 		suscripciones: make(map[uint64]*Suscripcion),
 		porSesion:     make(map[string]*Suscripcion),
+		idempotencia:  make(map[string]*ventanaIdempotencia),
 	}
 }
 
@@ -359,9 +372,17 @@ func (s *Sala) procesar(ev evento) {
 		s.terminada = true
 		return
 	}
+	if ev.tipo != eventoAplicar && ev.tipo != eventoPlazo {
+		s.aplicarPlazoVencido(ahora)
+	}
 
 	switch ev.tipo {
 	case eventoAplicar:
+		if ev.solicitud != nil {
+			resultado, tr := s.aplicarConMeta(*ev.solicitud, ahora)
+			ev.resp <- respuesta{transicion: tr, resultado: resultado}
+			return
+		}
 		tr := s.partida.AplicarEn(ahora, ev.comando)
 		s.trasTransicion(tr, ahora, true)
 		ev.resp <- respuesta{transicion: tr}
@@ -435,16 +456,23 @@ func (s *Sala) procesar(ev evento) {
 		if !s.plazoActivo || ev.generacion != s.plazoGen || ev.rondaID != s.plazoRonda {
 			return
 		}
-		tr := s.partida.CumplirPlazo(ev.rondaID, ahora)
-		s.trasTransicion(tr, ahora, false)
-		if tr.Ignorada {
-			s.cancelarPlazo()
-			s.sincronizarPlazo(ahora, s.partida.Estado())
-		}
+		s.aplicarPlazoVencido(ahora)
 
 	case eventoCerrar:
 		s.iniciarCierre()
 		s.terminada = true
+	}
+}
+
+func (s *Sala) aplicarPlazoVencido(ahora time.Time) {
+	if !s.plazoActivo || s.plazoVence.After(ahora) {
+		return
+	}
+	tr := s.partida.CumplirPlazo(s.plazoRonda, ahora)
+	s.trasTransicion(tr, ahora, false)
+	if tr.Ignorada {
+		s.cancelarPlazo()
+		s.sincronizarPlazo(ahora, s.partida.Estado())
 	}
 }
 
