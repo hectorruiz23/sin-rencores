@@ -254,10 +254,35 @@ for captura in \
   clasificacion-movil.png clasificacion-tv.png \
   foco-movil.png foco-tv.png \
   movimiento-reducido-movil.png movimiento-reducido-tv.png \
-  evidencia.json clasificacion.txt; do
+  evidencia.json clasificacion.txt \
+  portada-movil.png portada-tv.png \
+  escenario-lobby-movil.png escenario-lobby-tv.png \
+  escenario-pulla-movil.png escenario-pulla-tv.png \
+  escenario-palazo-movil.png escenario-palazo-tv.png \
+  escenario-carino-movil.png escenario-carino-tv.png \
+  escenario-curacion-movil.png escenario-curacion-tv.png \
+  escenario-neutro-movil.png escenario-neutro-tv.png \
+  escenario-empate-movil.png escenario-empate-tv.png \
+  escenario-final-movil.png escenario-final-tv.png \
+  escenario-evidencia.json; do
   [[ -s "$repo_dir/build/capturas/entrega/$captura" ]] ||
     fail "falta la captura de revisión visual build/capturas/entrega/$captura"
 done
+for reaccion in palazo curacion; do
+  for vista in movil tv; do
+    for indice in 01 02 03 04 05 06; do
+      captura="secuencia-$reaccion-$vista-$indice.png"
+      [[ -s "$repo_dir/build/capturas/entrega/$captura" ]] ||
+        fail "falta la secuencia de revisión visual build/capturas/entrega/$captura"
+    done
+  done
+done
+if grep -qE 'sr_[A-Za-z0-9_-]{43,}' "$workdir/server.err"; then
+  fail "los logs del servidor contienen una credencial tras Playwright"
+fi
+if grep -qE 'Bearer|Authorization' "$workdir/server.err"; then
+  fail "los logs del servidor contienen cabeceras tras Playwright"
+fi
 
 kill -TERM "$server_pid"
 for _ in $(seq 1 100); do
@@ -270,4 +295,4 @@ fi
 wait "$server_pid" 2>/dev/null || true
 server_pid=""
 
-echo "scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, humo del binario (assets de /j/{pin}, ruta profunda, catálogo, actualización WS del observador), HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), WebSocket real (dos salas, voto cambiable, confirmaciones privadas, progreso agregado sin desglose por persona, control denegado, cierre y avance, privacidad JSON, origen ajeno y frame gigante; recarga tras votar sin doble voto ni duplicados, cierre tardío de socket viejo, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y otra sala operativa), /api fuera de la SPA y SPA real en Chromium (móvil y TV, creación con ambas modalidades, alta por PIN y enlace tras refrescar, observador sin perfil, errores con datos conservados, lobby sincronizado con altas y bajas, mínimo de inicio, QR local decodificado, copia de enlace sin privilegios, aportes anónimos vacíos y válidos sin interrumpir la ronda activa, TV sin controles de edición, papeleta móvil con autovoto y cambio de voto, privacidad de la selección, TV con pregunta larga y progreso agregado, alta tardía, cierre simultáneo e intento tardío rechazado; revelación del podio con empate múltiple al 25 % en móvil y TV, pregunta larga y nombres extensos, solo top 3, porcentajes iguales legibles, controles separados, TV sin controles ni QR ni datos privados en el árbol accesible, sin autoavance y desaparición tras Siguiente con capturas revelacion-movil.png y revelacion-tv.png; dirección móvil con pausa de reloj y votos congelados, recarga del host, reanudación con el mismo restante y reintento tras corte, cancelación y confirmación de salto y finalización, cola agotada con aporte y continuación, invitada sin mandos, anfitrión director sin voto, TV siguiendo todas las fases sin dirigir y aviso de sala caducada; final con empate en cabeza, alta tardía, salida antes de cerrar la primera ronda, final durante pregunta posterior sin sumar el turno abierto, anfitrión jugador y director, clasificación idéntica en móvil y TV, rechazo partida_finalizada de comandos de juego tras finalizar y salida al inicio limpiando la identidad local, con capturas final-movil.png y final-tv.png; multijugador con cinco jugadores y una TV: ejemplo base 60/20/20, cola A→X→Y→B, cambio de voto, pausa con recarga y reanudación, empate 40/40/20 en la ronda siguiente, podio vacío, final durante la ronda abierta sin sumar, clasificación final conocida 2/2/2/1/0, privacidad de WS y DOM por rol sin credenciales ni atribuciones en el progreso agregado, alta tardía y recarga con capturas multijugador-tv.png, multijugador-final-movil.png y multijugador-final-tv.png); recorrido visual reproducible con 20 identidades sintéticas en móvil 360×800 y TV 1920×1080 (lobby 4×5, votación con progreso agregado y pregunta de 193 caracteres, pausa, podio con empate al 25 %, clasificación 10×2 con tres ganadores, foco visible sin recorte y movimiento reducido) con capturas en build/capturas/entrega/ y evidencia en evidencia.json y clasificacion.txt"
+echo "scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, humo del binario (assets de /j/{pin}, ruta profunda, catálogo, actualización WS del observador), HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), WebSocket real (dos salas, voto cambiable, confirmaciones privadas, progreso agregado sin desglose por persona, control denegado, cierre y avance, privacidad JSON, origen ajeno y frame gigante; recarga tras votar sin doble voto ni duplicados, cierre tardío de socket viejo, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y otra sala operativa), /api fuera de la SPA y SPA real en Chromium (móvil y TV, creación con ambas modalidades, alta por PIN y enlace tras refrescar, observador sin perfil, errores con datos conservados, lobby sincronizado con altas y bajas, mínimo de inicio, QR local decodificado, copia de enlace sin privilegios, aportes anónimos vacíos y válidos sin interrumpir la ronda activa, TV sin controles de edición, papeleta móvil con autovoto y cambio de voto, privacidad de la selección, TV con pregunta larga y progreso agregado, alta tardía, cierre simultáneo e intento tardío rechazado; revelación del podio con empate múltiple al 25 % en móvil y TV, pregunta larga y nombres extensos, solo top 3, porcentajes iguales legibles, controles separados, TV sin controles ni QR ni datos privados en el árbol accesible, sin autoavance y desaparición tras Siguiente con capturas revelacion-movil.png y revelacion-tv.png; dirección móvil con pausa de reloj y votos congelados, recarga del host, reanudación con el mismo restante y reintento tras corte, cancelación y confirmación de salto y finalización, cola agotada con aporte y continuación, invitada sin mandos, anfitrión director sin voto, TV siguiendo todas las fases sin dirigir y aviso de sala caducada; final con empate en cabeza, alta tardía, salida antes de cerrar la primera ronda, final durante pregunta posterior sin sumar el turno abierto, anfitrión jugador y director, clasificación idéntica en móvil y TV, rechazo partida_finalizada de comandos de juego tras finalizar y salida al inicio limpiando la identidad local, con capturas final-movil.png y final-tv.png; multijugador con cinco jugadores y una TV: ejemplo base 60/20/20, cola A→X→Y→B, cambio de voto, pausa con recarga y reanudación, empate 40/40/20 en la ronda siguiente, podio vacío, final durante la ronda abierta sin sumar, clasificación final conocida 2/2/2/1/0, privacidad de WS y DOM por rol sin credenciales ni atribuciones en el progreso agregado, alta tardía y recarga con capturas multijugador-tv.png, multijugador-final-movil.png y multijugador-final-tv.png); partida de demostración reproducible con preguntas de ejemplo de tono prefijado solo en el binario de escenario -tags escenario (cuatro toques de portada, creación de sala, pulla unánime y palazo, cariño al mismo personaje, pregunta propia sin tono con resultado neutro, empate, reconexión sin repetir reacción y final con clasificación intacta, capturas y secuencias de palazo y curación en móvil y TV, ausencia de indicadores de ego/daño y privacidad de WS y DOM); recorrido visual reproducible con 20 identidades sintéticas en móvil 360×800 y TV 1920×1080 (lobby 4×5, votación con progreso agregado y pregunta de 193 caracteres, pausa, podio con empate al 25 %, clasificación 10×2 con tres ganadores, foco visible sin recorte y movimiento reducido) con capturas en build/capturas/entrega/ y evidencia en evidencia.json y clasificacion.txt"

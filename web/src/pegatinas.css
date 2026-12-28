@@ -90,6 +90,8 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
   visibility: hidden;
   pointer-events: none;
   user-select: none;
+  font-weight: 1000;
+  text-wrap: balance;
 }
 .pandilla { display: flex; justify-content: center; align-items: end; }
 .pandilla .avatar { position: relative; width: 31%; height: auto; aspect-ratio: 120 / 112; transform: rotate(-12deg); }
