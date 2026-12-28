@@ -186,6 +186,7 @@ const (
 	CodigoVersionInvalida       CodigoError = "version_invalida"
 	CodigoNoAutenticado         CodigoError = "no_autenticado"
 	CodigoCuerpoDemasiadoGrande CodigoError = "cuerpo_demasiado_grande"
+	CodigoDemasiadasPeticiones  CodigoError = "demasiadas_peticiones"
 )
 
 var mensajesError = map[CodigoError]string{
@@ -212,6 +213,7 @@ var mensajesError = map[CodigoError]string{
 	CodigoVersionInvalida:       "La versión indicada no es válida.",
 	CodigoNoAutenticado:         "La sesión no está autenticada.",
 	CodigoCuerpoDemasiadoGrande: "El cuerpo o mensaje es demasiado grande.",
+	CodigoDemasiadasPeticiones:  "Demasiadas peticiones. Inténtalo de nuevo dentro de un momento.",
 }
 
 var erroresReintentables = map[CodigoError]bool{
@@ -219,6 +221,7 @@ var erroresReintentables = map[CodigoError]bool{
 	CodigoTurnoEnPausa:         true,
 	CodigoMinimoJugadores:      true,
 	CodigoSinPreguntaPendiente: true,
+	CodigoDemasiadasPeticiones: true,
 }
 
 // ErrorDominio es un rechazo estable del dominio, listo para traducirse a la
@@ -239,6 +242,12 @@ func nuevoError(codigo CodigoError) *ErrorDominio {
 		Mensaje:      mensajesError[codigo],
 		Reintentable: erroresReintentables[codigo],
 	}
+}
+
+// ErrorDeCodigo construye un rechazo estable para un código del protocolo con
+// su mensaje en español y su marca de reintentabilidad.
+func ErrorDeCodigo(codigo CodigoError) *ErrorDominio {
+	return nuevoError(codigo)
 }
 
 // Perfil es la identidad temporal de un jugador dentro de la sala.

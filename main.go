@@ -14,6 +14,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/hectorruiz23/sin-rencores/internal/salas"
 )
 
 //go:embed all:web/dist
@@ -33,7 +35,9 @@ func run(addr string) error {
 	if err != nil {
 		return fmt.Errorf("abrir web/dist incrustado: %w", err)
 	}
-	handler, err := newHandler(dist)
+	registro := salas.Nuevo(salas.Opciones{})
+	defer registro.Cerrar()
+	handler, err := nuevoHandler(dist, registro, log.Default())
 	if err != nil {
 		return err
 	}
