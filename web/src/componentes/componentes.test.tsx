@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Podio } from './Podio'
 import { AVATARES } from '../avatares'
 import {
   ASPECTOS_AVATAR,
@@ -398,12 +399,11 @@ describe('Avatar: aspectos y reacciones', () => {
     expect(avatares).toHaveLength(AVATARES.length * ASPECTOS_AVATAR.length)
     expect(
       new Set(avatares.map((nodo) => nodo.querySelector('img')?.src)).size,
-    ).toBe(AVATARES.length)
+    ).toBe(avatares.length)
     expect(
       container.querySelectorAll('progress, meter, output, [role="progressbar"]'),
     ).toHaveLength(0)
 
-    const formasVistas = new Map<string, string>()
     for (const nodo of avatares) {
       const avatar = nodo.getAttribute('data-avatar') ?? ''
       const aspecto = nodo.getAttribute('data-aspecto') ?? ''
@@ -412,22 +412,9 @@ describe('Avatar: aspectos y reacciones', () => {
       expect(nodo.getAttribute('aria-hidden')).toBe('true')
       expect(nodo.textContent).toBe('')
       expect(nodo.querySelector('img')?.getAttribute('alt')).toBe('')
-      const capa = nodo.querySelector('.avatar__aspecto')
-      if (aspecto === 'feliz') {
-        expect(capa).toBeNull()
-        continue
-      }
-      expect(capa).not.toBeNull()
-      expect(capa?.getAttribute('data-forma')).toBe(aspecto)
-      expect(capa?.querySelector('svg.avatar__dibujo')).not.toBeNull()
-      const dibujo = capa?.innerHTML ?? ''
-      expect(dibujo).not.toBe('')
-      expect(dibujo).not.toMatch(/<text|<title|[0-9]+%/)
-      formasVistas.set(aspecto, dibujo)
-    }
-    expect(new Set(formasVistas.values()).size).toBe(4)
-    for (const forma of formasVistas.values()) {
-      expect(forma).not.toContain('progress')
+      expect(nodo.querySelector('img')?.src).toContain(`/${avatar}/${aspecto}.svg`)
+      expect(nodo.querySelector('.avatar__aspecto')).toBeNull()
+
     }
   })
 
@@ -460,7 +447,7 @@ describe('Avatar: aspectos y reacciones', () => {
     const { container, rerender } = render(
       <Avatar avatar="zorro" aspecto="alma" />,
     )
-    expect(container.querySelector('.avatar__aspecto--alma')).not.toBeNull()
+    expect(container.querySelector('img')?.src).toContain('/alma.svg')
     rerender(<Avatar avatar="zorro" aspecto="feliz" />)
     expect(container.querySelector('.avatar__aspecto')).toBeNull()
     expect(container.querySelector('.avatar')?.getAttribute('data-aspecto')).toBe(
@@ -507,7 +494,7 @@ describe('Avatar: aspectos y reacciones', () => {
     expect(container.querySelector('.avatar__desconfianza')).toBeNull()
   })
 
-  it('para cariño suelta corazones y retira las heridas del aspecto', () => {
+  it('para cariño suelta corazones y conserva el aspecto recibido', () => {
     const { container, rerender } = render(
       <Avatar
         avatar="rana"
@@ -518,7 +505,7 @@ describe('Avatar: aspectos y reacciones', () => {
     )
     const avatar = container.querySelector('.avatar')
     expect(avatar?.getAttribute('data-reaccion')).toBe('carino')
-    expect(container.querySelector('.avatar__aspecto--vendas')).not.toBeNull()
+    expect(container.querySelector('img')?.src).toContain('/vendas.svg')
     expect(container.querySelectorAll('.avatar__corazon')).toHaveLength(3)
     expect(container.querySelectorAll('.avatar__corazon svg')).toHaveLength(3)
     expect(container.querySelector('[data-vineta="carino"] svg path')).not.toBeNull()
@@ -545,4 +532,20 @@ describe('Avatar: aspectos y reacciones', () => {
     expect(container.querySelector('.avatar__aspecto')).toBeNull()
     expect(container.querySelector('.avatar')?.getAttribute('data-reaccion')).toBeNull()
   })
+})
+
+it('revela las reacciones del podio una vez y restaura el aspecto sin repetirlas', () => {
+  const entradas = [
+    { nombre: 'Sol', avatar: 'gato', porcentaje: 70, aspecto: 'vendas', reaccion: 'palazo' },
+    { nombre: 'Luz', avatar: 'osa', porcentaje: 30, aspecto: 'tirita', reaccion: 'ninguna' },
+  ] as const
+  const { container, rerender } = render(<Podio pregunta="¿Quién?" entradas={[...entradas]} animar />)
+  expect(container.querySelectorAll('.avatar__palo')).toHaveLength(1)
+  expect(container.querySelector('img')?.src).toContain('/gato/vendas.svg')
+  rerender(<Podio pregunta="¿Quién?" entradas={[...entradas]} />)
+  expect(container.querySelector('.avatar__palo')).toBeNull()
+  expect(container.querySelector('img')?.src).toContain('/gato/vendas.svg')
+  rerender(<Podio pregunta="¿Quién?" entradas={[{ ...entradas[0], aspecto: 'tirita', reaccion: 'curacion' }]} animar />)
+  expect(container.querySelectorAll('.avatar__corazon')).toHaveLength(3)
+  expect(container.querySelector('img')?.src).toContain('/gato/tirita.svg')
 })

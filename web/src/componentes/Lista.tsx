@@ -1,5 +1,5 @@
 import { useId, type HTMLAttributes, type ReactNode } from 'react'
-import { Avatar } from './Avatar'
+import { Avatar, type AspectoAvatar } from './Avatar'
 
 export interface ListaProps
   extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
@@ -74,6 +74,7 @@ export function Lista({
 export interface ElementoListaProps
   extends Omit<HTMLAttributes<HTMLLIElement>, 'title'> {
   avatar?: string
+  aspecto?: AspectoAvatar
   nombre?: ReactNode
   detalle?: ReactNode
   marca?: ReactNode
@@ -84,6 +85,7 @@ export interface ElementoListaProps
 
 export function ElementoLista({
   avatar,
+  aspecto,
   nombre,
   detalle,
   marca,
@@ -108,7 +110,7 @@ export function ElementoLista({
       data-seleccionado={seleccionado || undefined}
       {...rest}
     >
-      {avatar && <Avatar avatar={avatar} nombre={typeof nombre === 'string' ? nombre : undefined} />}
+      {avatar && <Avatar avatar={avatar} aspecto={aspecto} nombre={typeof nombre === 'string' ? nombre : undefined} />}
       {(nombre !== undefined || detalle !== undefined) && (
         <span className="lista__texto">
           {nombre !== undefined && (

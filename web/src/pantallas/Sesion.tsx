@@ -346,6 +346,7 @@ export function VistaSesion({
               <ElementoLista
                 key={jugador.id}
                 avatar={jugador.avatar}
+                aspecto={jugador.aspecto}
                 nombre={jugador.nombre}
                 marca={jugador.anfitrion ? 'Anfitrión' : undefined}
                 propio={propio?.id === jugador.id}
@@ -611,7 +612,7 @@ export function VistaSesion({
 
         {propio && (
           <p className="perfil-propio">
-            <Avatar avatar={propio.avatar} nombre={propio.nombre} />
+            <Avatar avatar={propio.avatar} aspecto={propio.aspecto} nombre={propio.nombre} />
             <span>Jugando como {propio.nombre}</span>
           </p>
         )}

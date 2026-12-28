@@ -1,6 +1,12 @@
 import type { PodioEntrada } from '../cliente/protocolo'
 import { Avatar } from './Avatar'
 
+const reacciones = {
+  palazo: 'golpe',
+  curacion: 'carino',
+  ninguna: null,
+} as const
+
 export interface PodioProps {
   pregunta: string
   entradas: PodioEntrada[]
@@ -39,6 +45,8 @@ export function Podio({ pregunta, entradas, className, animar }: PodioProps) {
             >
               <Avatar
                 avatar={entrada.avatar}
+                aspecto={entrada.aspecto}
+                reaccion={animar ? reacciones[entrada.reaccion] : null}
                 nombre={entrada.nombre}
                 className="podio__avatar"
               />
