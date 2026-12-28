@@ -80,6 +80,8 @@ export interface AvatarProps {
   reaccion?: ReaccionAvatar | null
   /** Cambia de valor para repetir la misma reacción sin desmontar el avatar. */
   claveReaccion?: string | number
+  /** Añade una mirada de desconfianza estática sobre la silueta. */
+  desconfianza?: boolean
 }
 
 function EstrellaImpacto() {
@@ -326,6 +328,29 @@ function Aspecto({
  * se oculta a lectores de pantalla (igual que un `alt=""`). Las capas de
  * aspecto y reacción son dibujos locales sin cifras, barras ni texto de daño.
  */
+function MiradaDesconfianza({ esRana }: { esRana: boolean }) {
+  return (
+    <svg
+      className="avatar__dibujo"
+      viewBox="-2 -2 124 112"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d={
+          esRana
+            ? 'M22 26L45 33M98 26L75 33'
+            : 'M28 48L48 56M92 48L72 56'
+        }
+        fill="none"
+        stroke="#211733"
+        strokeWidth="4.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 export function Avatar({
   avatar,
   nombre,
@@ -334,6 +359,7 @@ export function Avatar({
   aspecto,
   reaccion,
   claveReaccion,
+  desconfianza = false,
 }: AvatarProps) {
   const limpio = avatar.trim()
   const imagen = ilustraciones[`../ilustraciones/${limpio}.svg`]
@@ -352,6 +378,7 @@ export function Avatar({
     'avatar',
     `avatar--${tamano}`,
     reaccionActiva ? `avatar--reaccion-${reaccionActiva}` : '',
+    desconfianza ? 'avatar--desconfianza' : '',
     className,
   ]
     .filter(Boolean)
@@ -363,6 +390,7 @@ export function Avatar({
       data-avatar={limpio}
       data-aspecto={forma}
       data-reaccion={reaccionActiva ?? undefined}
+      data-desconfianza={desconfianza ? 'true' : undefined}
       aria-hidden="true"
     >
       {imagen ? (
@@ -421,6 +449,11 @@ export function Avatar({
           data-vineta={reaccionActiva}
         >
           {reaccionActiva === 'golpe' ? <EstrellaImpacto /> : <Corazon />}
+        </span>
+      )}
+      {desconfianza && (
+        <span className="avatar__desconfianza">
+          <MiradaDesconfianza esRana={limpio === 'rana'} />
         </span>
       )}
     </span>

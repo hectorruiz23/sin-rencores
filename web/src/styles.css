@@ -530,6 +530,7 @@ select {
 }
 
 .avatar[data-reaccion],
+.avatar[data-desconfianza],
 .avatar:not([data-aspecto='feliz']) {
   position: relative;
   isolation: isolate;
@@ -547,7 +548,8 @@ select {
 
 .avatar__aspecto,
 .avatar__reaccion,
-.avatar__vineta {
+.avatar__vineta,
+.avatar__desconfianza {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -565,6 +567,10 @@ select {
 .avatar__vineta {
   z-index: 3;
   display: none;
+}
+
+.avatar__desconfianza {
+  z-index: 4;
 }
 
 .avatar__dibujo {
