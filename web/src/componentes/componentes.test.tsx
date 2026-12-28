@@ -1,0 +1,355 @@
+// @vitest-environment jsdom
+import { useState } from 'react'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  Aviso,
+  BannerSinConexion,
+  Boton,
+  Dialogo,
+  ElementoLista,
+  EstadoCargando,
+  EstadoVacio,
+  Lista,
+  Progreso,
+  Temporizador,
+  formatearTiempo,
+} from './index'
+
+afterEach(() => {
+  cleanup()
+})
+
+describe('Boton', () => {
+  it('se activa con teclado Enter y Espacio', async () => {
+    const usuario = userEvent.setup()
+    const alPulsar = vi.fn()
+    render(<Boton onClick={alPulsar}>Crear sala</Boton>)
+
+    const boton = screen.getByRole('button', { name: 'Crear sala' })
+    await usuario.tab()
+    expect(document.activeElement).toBe(boton)
+
+    await usuario.keyboard('{Enter}')
+    await usuario.keyboard(' ')
+    expect(alPulsar).toHaveBeenCalledTimes(2)
+  })
+
+  it('muestra el estado ocupado, se deshabilita y no dispara acciones', async () => {
+    const usuario = userEvent.setup()
+    const alPulsar = vi.fn()
+    render(
+      <Boton
+        cargando
+        textoCargando="Creando sala…"
+        onClick={alPulsar}
+      >
+        Crear sala
+      </Boton>,
+    )
+
+    const boton = screen.getByRole('button', { name: 'Creando sala…' })
+    expect((boton as HTMLButtonElement).disabled).toBe(true)
+    expect(boton.getAttribute('aria-busy')).toBe('true')
+    await usuario.click(boton)
+    expect(alPulsar).not.toHaveBeenCalled()
+  })
+
+  it('omite los botones deshabilitados en el orden de tabulación', async () => {
+    const usuario = userEvent.setup()
+    render(
+      <>
+        <Boton>Primero</Boton>
+        <Boton disabled>Siguiente</Boton>
+        <Boton>Tercero</Boton>
+      </>,
+    )
+
+    const primero = screen.getByRole('button', { name: 'Primero' })
+    const tercero = screen.getByRole('button', { name: 'Tercero' })
+    await usuario.tab()
+    expect(document.activeElement).toBe(primero)
+    await usuario.tab()
+    expect(document.activeElement).toBe(tercero)
+  })
+})
+
+function EjemploDialogo({
+  alConfirmar = () => {},
+  ocupado = false,
+}: {
+  alConfirmar?: () => void
+  ocupado?: boolean
+}) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setAbierto(true)}>
+        Finalizar partida
+      </button>
+      <Dialogo
+        abierto={abierto}
+        titulo="¿Finalizar la partida?"
+        textoConfirmar="Finalizar partida"
+        peligro
+        ocupado={ocupado}
+        onConfirmar={() => {
+          alConfirmar()
+          setAbierto(false)
+        }}
+        onCancelar={() => setAbierto(false)}
+      >
+        <p>
+          La ronda actual se descartará sin puntos ni podio, y la cola de
+          preguntas pendientes se descartará.
+        </p>
+      </Dialogo>
+    </>
+  )
+}
+
+describe('Dialogo', () => {
+  it('enfoca Cancelar al abrir, atrapa el foco y devuelve el foco al cerrar con Escape', async () => {
+    const usuario = userEvent.setup()
+    render(<EjemploDialogo />)
+
+    const abridor = screen.getByRole('button', { name: 'Finalizar partida' })
+    await usuario.click(abridor)
+
+    const dialogo = screen.getByRole('dialog', {
+      name: '¿Finalizar la partida?',
+    })
+    expect(dialogo.getAttribute('aria-modal')).toBe('true')
+    const descripcionId = dialogo.getAttribute('aria-describedby')
+    expect(descripcionId).toBeTruthy()
+    expect(document.getElementById(descripcionId!)?.textContent).toContain(
+      'La ronda actual se descartará',
+    )
+
+    const cancelar = within(dialogo).getByRole('button', { name: 'Cancelar' })
+    const confirmar = within(dialogo).getByRole('button', {
+      name: 'Finalizar partida',
+    })
+    expect(document.activeElement).toBe(cancelar)
+
+    await usuario.tab()
+    expect(document.activeElement).toBe(confirmar)
+    await usuario.tab()
+    expect(document.activeElement).toBe(cancelar)
+    await usuario.tab({ shift: true })
+    expect(document.activeElement).toBe(confirmar)
+
+    await usuario.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(abridor)
+  })
+
+  it('confirma con el botón seguro y devuelve el foco al abridor', async () => {
+    const usuario = userEvent.setup()
+    const alConfirmar = vi.fn()
+    render(<EjemploDialogo alConfirmar={alConfirmar} />)
+
+    const abridor = screen.getByRole('button', { name: 'Finalizar partida' })
+    await usuario.click(abridor)
+    const dialogo = screen.getByRole('dialog', {
+      name: '¿Finalizar la partida?',
+    })
+    const botonConfirmar = within(dialogo).getByRole('button', {
+      name: 'Finalizar partida',
+    })
+    await usuario.click(botonConfirmar)
+
+    expect(alConfirmar).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(abridor)
+  })
+
+  it('deshabilita la confirmación ocupada y mantiene el foco atrapado', async () => {
+    const usuario = userEvent.setup()
+    const alConfirmar = vi.fn()
+    render(<EjemploDialogo alConfirmar={alConfirmar} ocupado />)
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Finalizar partida' }),
+    )
+    const dialogo = screen.getByRole('dialog', {
+      name: '¿Finalizar la partida?',
+    })
+    const confirmar = within(dialogo).getByRole('button', {
+      name: 'Finalizar partida',
+    }) as HTMLButtonElement
+    const cancelar = within(dialogo).getByRole('button', {
+      name: 'Cancelar',
+    })
+
+    expect(confirmar.disabled).toBe(true)
+    expect(confirmar.getAttribute('aria-busy')).toBe('true')
+    expect(document.activeElement).toBe(cancelar)
+    await usuario.tab()
+    expect(document.activeElement).toBe(cancelar)
+    await usuario.click(confirmar)
+    expect(alConfirmar).not.toHaveBeenCalled()
+  })
+})
+
+describe('Avatar y Lista', () => {
+  it('oculta el avatar decorativo y muestra las personas en la lista etiquetada', () => {
+    render(
+      <Lista titulo="Participantes" contador="2/20" etiqueta="Participantes">
+        <ElementoLista
+          avatar="zorro"
+          nombre="Héctor"
+          marca="Anfitrión"
+          propio
+        />
+        <ElementoLista avatar="gato" nombre="Ana" detalle="Tú" />
+      </Lista>,
+    )
+
+    const lista = screen.getByRole('list', { name: 'Participantes' })
+    expect(lista.tagName).toBe('UL')
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByText('Héctor')).toBeTruthy()
+    expect(screen.getByText('Anfitrión')).toBeTruthy()
+    expect(screen.getByText('Ana')).toBeTruthy()
+    expect(screen.getByText('2/20')).toBeTruthy()
+
+    const avatar = document.querySelector('.avatar')
+    expect(avatar?.getAttribute('aria-hidden')).toBe('true')
+    expect(avatar?.textContent).toBe('Z')
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getAllByRole('listitem')[0]?.getAttribute('aria-current')).toBe(
+      'true',
+    )
+  })
+
+  it('admite listas ordenadas y elementos seleccionados', () => {
+    render(
+      <Lista titulo="Clasificación final" ordenada>
+        <ElementoLista
+          avatar="gato"
+          nombre="Ana"
+          marca="4 aciertos"
+          seleccionado
+        />
+      </Lista>,
+    )
+
+    expect(screen.getByRole('list', { name: 'Clasificación final' }).tagName).toBe(
+      'OL',
+    )
+    expect(screen.getByRole('listitem').getAttribute('data-seleccionado')).toBe(
+      'true',
+    )
+    expect(screen.getByRole('listitem').className).toContain(
+      'lista__elemento--seleccionado',
+    )
+  })
+})
+
+describe('Progreso y Temporizador', () => {
+  it('expone el valor de progreso limitado a su máximo', () => {
+    render(
+      <>
+        <Progreso valor={25} etiqueta="Tiempo restante" mostrarValor />
+        <Progreso valor={140} max={100} etiqueta="Carga" />
+      </>,
+    )
+
+    const tiempo = screen.getByRole('progressbar', {
+      name: 'Tiempo restante',
+    })
+    expect(tiempo.getAttribute('aria-valuenow')).toBe('25')
+    expect(tiempo.getAttribute('aria-valuemax')).toBe('100')
+    expect(screen.getByText('25 %')).toBeTruthy()
+    expect(
+      (tiempo.querySelector('.progreso__barra') as HTMLElement).style.width,
+    ).toBe('25%')
+
+    const carga = screen.getByRole('progressbar', { name: 'Carga' })
+    expect(carga.getAttribute('aria-valuenow')).toBe('100')
+  })
+
+  it('formatea el tiempo, anuncia sin cada segundo y muestra pausa o límite', () => {
+    expect(formatearTiempo(null)).toBe('Sin límite')
+    expect(formatearTiempo(24000)).toBe('00:24')
+    expect(formatearTiempo(700)).toBe('00:01')
+    expect(formatearTiempo(0)).toBe('00:00')
+
+    const { rerender } = render(<Temporizador restanteMs={24000} />)
+    const timer = screen.getByRole('timer', {
+      name: 'Tiempo restante: 00:24',
+    })
+    expect(timer.getAttribute('aria-live')).toBe('off')
+    expect(timer.textContent).toContain('00:24')
+
+    rerender(<Temporizador restanteMs={7000} congelado />)
+    expect(screen.getByRole('timer', { name: /congelado/ }).textContent).toContain(
+      'Tiempo congelado',
+    )
+    expect(screen.getByText('00:07')).toBeTruthy()
+
+    rerender(<Temporizador restanteMs={null} ilimitado />)
+    expect(screen.getByRole('timer', { name: 'Tiempo restante: Sin límite' }).textContent).toBe(
+      'Sin límite',
+    )
+
+    rerender(<Temporizador restanteMs={0} cerrando />)
+    expect(screen.getByRole('timer', { name: 'Cerrando la ronda' }).textContent).toBe(
+      'Cerrando…',
+    )
+  })
+})
+
+describe('Estados', () => {
+  it('anuncia la carga con aria-busy y texto en español', () => {
+    render(<EstadoCargando texto="Recuperando sesión…" />)
+
+    const estado = screen.getByRole('status')
+    expect(estado.getAttribute('aria-busy')).toBe('true')
+    expect(estado.textContent).toContain('Recuperando sesión…')
+    expect(estado.querySelector('.esqueleto')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    )
+  })
+
+  it('usa role alert para errores y permite reintentar', async () => {
+    const usuario = userEvent.setup()
+    const alReintentar = vi.fn()
+    render(
+      <Aviso tono="error" onReintentar={alReintentar}>
+        No se pudo conectar con la sala.
+      </Aviso>,
+    )
+
+    const aviso = screen.getByRole('alert')
+    expect(aviso.textContent).toContain('No se pudo conectar con la sala.')
+    await usuario.click(
+      screen.getByRole('button', { name: 'Reintentar ahora' }),
+    )
+    expect(alReintentar).toHaveBeenCalledTimes(1)
+  })
+
+  it('muestra el banner sin conexión solo cuando está visible', () => {
+    const { rerender } = render(<BannerSinConexion visible={false} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    rerender(<BannerSinConexion visible />)
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Sin conexión. Reconectando…',
+    )
+  })
+
+  it('muestra el estado vacío con título y descripción', () => {
+    render(
+      <EstadoVacio
+        titulo="Nadie votó en esta ronda"
+        descripcion="No hay porcentajes que mostrar."
+      />,
+    )
+    const vacio = screen.getByRole('status')
+    expect(vacio.textContent).toContain('Nadie votó en esta ronda')
+    expect(vacio.textContent).toContain('No hay porcentajes que mostrar.')
+  })
+})

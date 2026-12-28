@@ -1,6 +1,6 @@
 # Sin Rencores
 
-Juego presencial de votación anónima para móvil y televisión. Go sirve la aplicación y los recursos compilados desde un único ejecutable; la interfaz es una SPA de React y TypeScript dentro de `web/`. Las salas son efímeras. El alcance y las reglas están en [docs/PRODUCT.md](docs/PRODUCT.md) y [docs/GAME_RULES.md](docs/GAME_RULES.md); la arquitectura y el contrato de mensajes, en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/PROTOCOL.md](docs/PROTOCOL.md); los recorridos, esquemas de móvil y televisión y reglas de accesibilidad, en [docs/UX.md](docs/UX.md); los ejemplos compartidos, en [testdata/partidas.json](testdata/partidas.json) y [testdata/protocol/alta.json](testdata/protocol/alta.json) (y el resto de casos de `testdata/protocol/`). El dominio puro de `internal/dominio` modela participantes, roles, fases, transiciones del anfitrión, el catálogo embebido de preguntas, la cola FIFO prioritaria de aportes, la votación modificable, los plazos con reloj del servidor, la pausa, la puntuación de aciertos, el podio porcentual y la clasificación final, y expone `Partida` para ejecutar una partida completa sin red; las salas en memoria, el transporte y la interfaz de juego se añaden en tarjetas posteriores.
+Juego presencial de votación anónima para móvil y televisión. Go sirve la aplicación y los recursos compilados desde un único ejecutable; la interfaz es una SPA de React y TypeScript dentro de `web/`. Las salas son efímeras. El alcance y las reglas están en [docs/PRODUCT.md](docs/PRODUCT.md) y [docs/GAME_RULES.md](docs/GAME_RULES.md); la arquitectura y el contrato de mensajes, en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/PROTOCOL.md](docs/PROTOCOL.md); los recorridos, esquemas de móvil y televisión y reglas de accesibilidad, en [docs/UX.md](docs/UX.md); los ejemplos compartidos, en [testdata/partidas.json](testdata/partidas.json) y [testdata/protocol/alta.json](testdata/protocol/alta.json) (y el resto de casos de `testdata/protocol/`). El dominio puro de `internal/dominio` ya modela participantes, roles, fases, transiciones del anfitrión, el catálogo embebido de preguntas, la cola FIFO prioritaria de aportes, la votación modificable, los plazos con reloj del servidor, la pausa, la puntuación de aciertos, el podio porcentual y la clasificación final, y expone `Partida` para ejecutar una partida completa sin red; las salas en memoria, el transporte y la interfaz de juego se añaden en tarjetas posteriores.
 
 ## Requisitos
 
@@ -8,7 +8,8 @@ Las versiones son las que usa el job `tests` de CI (`.github/workflows/tests.yml
 
 - Go: la versión declarada en `go.mod` (1.24). `actions/setup-go` instala esa versión.
 - Node.js 24 y npm (probado con npm 12; el lockfile es compatible con npm 10+).
-- `make` y `curl` para las comprobaciones locales.
+- Chromium de Playwright para el recorrido de navegador de `make scenario`: tras `make deps`, instala el navegador con `cd web && npx playwright install --with-deps chromium`. `--with-deps` instala también las bibliotecas del sistema (en Ubuntu/Debian usa `apt` y requiere permisos de administrador; en un runner sin root, instala antes las dependencias del sistema o ejecuta `npx playwright install chromium` si ya están presentes). La versión de Playwright está fijada en `web/package-lock.json` (`@playwright/test` 1.65.2, Chromium 1255).
+- `make`, `bash` y `curl` para las comprobaciones locales.
 
 ## Arranque local
 
@@ -37,14 +38,20 @@ npm run dev
 Desde la raíz del repositorio, también desde un clon limpio:
 
 ```sh
+make deps
+(cd web && npx playwright install --with-deps chromium)
 make verify
 make scenario
 ```
 
-- `make verify`: instala con `npm ci`, compila el frontend con Vite antes de incrustarlo con `go:embed`, ejecuta Vitest (que valida `testdata/partidas.json` y los siete casos de `testdata/protocol/` desde TypeScript), comprueba tipos con TypeScript estricto (`tsc --noEmit`), pasa `go test -race ./...` (que ejecuta las pruebas tabulares del dominio en `internal/dominio`, incluido el recorrido integrado de `integracion_test.go` con reloj falso sin sleeps reales, y valida `testdata/partidas.json`, `testdata/protocol/` y los enlaces de la documentación, incluido `docs/UX.md`, desde Go) y genera `build/sin-rencores`.
-- `make scenario`: construye lo necesario si hace falta, ejecuta el test integrado del dominio (`TestIntegracion...`: partida completa de cinco jugadores, director sin voto, cola agotada y salto, y dos salas con estados distintos), y después arranca `build/sin-rencores` en un puerto efímero, comprueba `/healthz`, el HTML de la SPA, un recurso real del build, una ruta profunda, que `/api` no se captura, y termina el proceso al acabar. Falla con código distinto de cero ante cualquier regresión.
+- `make verify`: instala con `npm ci`, compila el frontend con Vite antes de incrustarlo con `go:embed`, ejecuta Vitest (que valida `testdata/partidas.json` y los siete casos de `testdata/protocol/` desde TypeScript y cubre los componentes accesibles: teclado, foco, diálogo y estados deshabilitados), comprueba tipos con TypeScript estricto (`tsc --noEmit`), pasa `go test -race ./...` (que ejecuta las pruebas tabulares del dominio en `internal/dominio`, incluidos votos, plazos, pausa, puntuación contra los ejemplos compartidos y el recorrido integrado de `integracion_test.go`, con reloj falso sin sleeps reales, y valida `testdata/partidas.json`, `testdata/protocol/` y los enlaces de la documentación, incluido `docs/UX.md`, desde Go) y genera `build/sin-rencores`. No necesita Chromium.
+- `make scenario`: construye lo necesario si hace falta, ejecuta el test integrado del dominio (`TestIntegracion...`: partida completa de cinco jugadores, director sin voto, cola agotada y salto, y dos salas con estados distintos), después arranca `build/sin-rencores` en un puerto efímero y comprueba con `curl` `/healthz`, el HTML de la SPA, un recurso real del build, una ruta profunda y que `/api` no se captura. Después ejecuta Playwright Chromium contra ese mismo binario real (sin simular el backend): carga la SPA a 360×800 y 1920×1080 sin scroll horizontal, comprueba el contraste WCAG de los tokens y del texto visible y verifica `prefers-reduced-motion: reduce`; termina el proceso al acabar. Las capturas de prueba se guardan en `build/capturas/`, fuera de git. Falla con código distinto de cero ante cualquier regresión; si falta Chromium, indica el comando de instalación.
 
-`build/`, `web/dist/` y `web/node_modules/` son artefactos ignorados por git.
+Para ejecutar solo las pruebas de navegador tras `make build`, desde `web/`: `npm run test:e2e` (arranca `../build/sin-rencores` en `127.0.0.1:4173` salvo que se pase `PLAYWRIGHT_BASE_URL`).
+
+Las pruebas de navegador usan Chromium de Playwright. En CI (`ubuntu-latest`) el job instala dependencias y navegador con `npx playwright install --with-deps chromium`; en el runner, tras `make deps`, usa el mismo comando si hay permisos de administrador, o `npx playwright install chromium` si las bibliotecas del sistema ya están instaladas (también pueden instalarse aparte con `npx playwright install-deps chromium`). El navegador no se versiona: si se define `PLAYWRIGHT_BROWSERS_PATH`, se guarda en esa ruta (en este entorno, `build/browsers/`, ignorada por git).
+
+`build/`, `web/dist/` y `web/node_modules/` son artefactos ignorados por git; `build/capturas/` conserva las capturas generadas por Playwright sin ensuciar el árbol.
 
 ## Estructura
 
@@ -59,6 +66,7 @@ make scenario
 - `testdata/partidas.json`: ejemplos de rondas con salidas esperadas, legibles desde Go y TypeScript.
 - `testdata/protocol/`: ejemplos JSON de alta, voto, cambio, pausa, error, resultado y final, legibles desde Go y TypeScript.
 - `testdata_test.go`, `protocol_test.go` y `docs_test.go`: validación estricta del JSON compartido, del contrato de protocolo y de los enlaces Markdown.
-- `web/`: aplicación React + TypeScript (estricto) + Vite con `package-lock.json`; `web/src/partidas.test.ts` y `web/src/protocol.test.ts` validan los mismos ejemplos desde TypeScript.
-- `scripts/scenario.sh`: recorrido de integración del binario.
-- `.github/workflows/tests.yml`: job `tests`, que ejecuta `make verify && make scenario`.
+- `web/`: aplicación React + TypeScript (estricto) + Vite con `package-lock.json`; `web/src/styles.css` contiene los tokens y estilos de [docs/UX.md](docs/UX.md) y `web/src/componentes/` los componentes reutilizables (`Boton`, `Avatar`, `Lista`, `Progreso`, `Temporizador`, `Estados` y `Dialogo`), cubiertos por `web/src/componentes/componentes.test.tsx`; `web/src/partidas.test.ts` y `web/src/protocol.test.ts` validan los ejemplos compartidos desde TypeScript.
+- `web/e2e/spa.spec.ts` y `web/playwright.config.ts`: pruebas Playwright Chromium de la SPA real (resoluciones, scroll horizontal, contraste, movimiento reducido y capturas); no hay rutas de demostración.
+- `scripts/scenario.sh`: recorrido de integración del binario real con `curl` y Playwright Chromium.
+- `.github/workflows/tests.yml`: job `tests`, que instala dependencias y Chromium (`npx playwright install --with-deps chromium`) y ejecuta `make verify && make scenario`.
