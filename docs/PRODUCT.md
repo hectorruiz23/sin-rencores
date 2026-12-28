@@ -16,8 +16,8 @@ Las reglas detalladas están en [GAME_RULES.md](GAME_RULES.md) y los ejemplos co
 - Invitaciones por **QR, URL pública y PIN**. Los invitados entran como jugadores con identidad temporal (nombre y avatar) dentro de la sala; no hay cuentas ni perfiles persistentes.
 - **Televisión opcional observadora por PIN**: vista pública de solo lectura, sin identidad de jugador, sin voto, sin aportaciones y sin controles, pensada para leerse a distancia.
 - Capacidad inicial de **3 a 20 jugadores** por sala. Los observadores no ocupan plaza de jugador y el anfitrión director no cuenta como jugador; el anfitrión jugador sí cuenta.
-- Preguntas procedentes de tres orígenes: **catálogo base**, **aportes del anfitrión** y **aportes de invitados**. Todos los aportes son anónimos y el autor no se revela a ningún cliente ni a los logs, tampoco al anfitrión.
-- **Cola colaborativa FIFO prioritaria**: los aportes del anfitrión y de los invitados tienen prioridad sobre el catálogo pendiente, respetando el orden de llegada dentro de cada carril. Ninguna pregunta consumida vuelve automáticamente a la cola.
+- Preguntas procedentes de tres orígenes: **catálogo base**, **aportes del anfitrión** y **aportes de invitados**. La sala puede usar el catálogo embebido, una lista propia escrita por el anfitrión (una pregunta por línea) o una mezcla de ambas; el orden propio se conserva y el catálogo se baraja una sola vez con aleatoriedad inyectable. Todos los aportes son anónimos y el autor no se revela a ningún cliente ni a los logs, tampoco al anfitrión.
+- **Cola colaborativa FIFO prioritaria**: los aportes del anfitrión y de los invitados tienen prioridad sobre el catálogo pendiente, respetando el orden de llegada dentro de cada carril, también durante la pausa. Ninguna pregunta consumida vuelve automáticamente a la cola y una aportación nunca sustituye la pregunta activa.
 - **Voto único y modificable** por jugador y ronda, con autovoto permitido; el último voto válido antes del cierre es el que cuenta. Abstención significa no votar.
 - Temporizador configurable entre **15, 30, 45 o 60 segundos, o ilimitado**, con 30 segundos por defecto y decidido por el servidor. Incluye pausa controlada por el anfitrión.
 - Cierre automático por plazo en rondas temporizadas; cierre manual por el anfitrión en rondas ilimitadas; opción de saltar una pregunta sin repartir puntos; avance manual tras el podio y descarte de la ronda abierta al finalizar la partida.
@@ -77,6 +77,8 @@ El detalle normativo está en [GAME_RULES.md](GAME_RULES.md).
 | Puntos por acierto | 1 | Por ronda y jugador, si su último voto es para un candidato del conjunto más votado (incluidos los empates en cabeza). |
 | Podio de ronda | Top 3 | Solo candidatos con al menos un voto; porcentaje entero redondeado; empates visuales por orden de entrada. |
 | Ranking | Solo al finalizar | Por aciertos acumulados; los empates comparten posición y no se desempatan por popularidad. |
+| Catálogo base | Al menos 12 preguntas originales en español | Se incrusta en el ejecutable desde JSON; se baraja una vez al crear la sala con aleatoriedad inyectable. |
+| Pregunta aportada | Texto plano de 3–200 caracteres | Se recorta y colapsa espacios; vacías o con controles se rechazan. |
 
 Estos son valores iniciales y revisables: se fijan aquí para las primeras entregas y pueden ajustarse más adelante actualizando esta tabla y los contratos o ejemplos afectados.
 

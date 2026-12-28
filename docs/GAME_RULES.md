@@ -53,16 +53,16 @@ Los valores iniciales completos están en [PRODUCT.md](PRODUCT.md#valores-inicia
 ## Cola de preguntas
 
 - Orígenes de una pregunta:
-  1. **Catálogo base**: preguntas predefinidas en un orden de catálogo.
+  1. **Catálogo base**: preguntas predefinidas embebidas desde JSON con al menos 12 preguntas originales en español. Al crear la sala el anfitrión elige **catálogo**, **lista propia por líneas** o **mezcla**. El catálogo se baraja una sola vez con aleatoriedad inyectable; la lista propia conserva su orden; la mezcla usa primero la lista propia y después el catálogo barajado.
   2. **Aporte del anfitrión**: pregunta enviada desde el móvil del anfitrión (sea jugador o director).
   3. **Aporte de invitado**: pregunta enviada desde el móvil de un jugador invitado.
-- Los observadores no pueden aportar preguntas. Un aporte vacío o formado solo por espacios se rechaza; el límite de longitud y la normalización se fijan en el contrato de protocolo. Todos los aportes son anónimos: el autor no se envía a ningún cliente ni aparece en los logs, y el anfitrión tampoco puede consultar quién propuso cada pregunta.
+- Desde el lobby hasta antes de finalizar (lobby, turno abierto, pausa, resultado y espera de pregunta), el anfitrión y los jugadores pueden aportar sin identificación pública ni moderación. Los observadores no pueden aportar preguntas. El texto plano de un aporte se recorta y colapsa sus espacios interiores; exige entre **3 y 200 caracteres** sin caracteres de control. Un aporte vacío, formado solo por espacios o fuera de esos límites se rechaza con `pregunta_invalida` y no altera la sala. Todos los aportes son anónimos: el autor no se guarda con la pregunta, no se envía a ningún cliente ni aparece en los logs, y el anfitrión tampoco puede consultar quién propuso cada pregunta.
 - **Cola colaborativa FIFO prioritaria**: hay dos carriles de pendientes.
-  1. **Preferente**: aportes del anfitrión y de invitados, mezclados en orden FIFO de llegada al servidor.
-  2. **Base**: preguntas restantes del catálogo, en su orden de catálogo.
-  El servidor elige siempre la siguiente pregunta del carril preferente si tiene alguna; solo cuando está vacío toma del carril base.
+  1. **Preferente**: aportes del anfitrión y de invitados, mezclados en orden FIFO de llegada al servidor, incluso mientras la sala está en pausa.
+  2. **Base**: preguntas restantes de la lista propia o del catálogo barajado, en su orden de cola.
+  El servidor elige siempre la siguiente pregunta del carril preferente si tiene alguna; solo cuando está vacío toma del carril base. Una aportación nunca sustituye la pregunta activa ni abre una ronda por sí sola.
 - Ejemplo de orden: con una pregunta `A` activa y una pregunta de catálogo `B` pendiente, entran los aportes `X` y después `Y`. El orden de reproducción es `A → X → Y → B`.
-- Al abrirse una pregunta se **consume** y sale de su carril. Una pregunta consumida no vuelve automáticamente a la cola tras cerrar, saltar, descartar o finalizar. Los clientes nunca reciben las preguntas pendientes ni la siguiente pregunta: solo se publica la pregunta activa.
+- Al abrirse una pregunta se **consume** y sale de su carril. Una pregunta consumida no vuelve automáticamente a la cola tras cerrar, saltar, descartar o finalizar. Los clientes nunca reciben las preguntas pendientes ni la siguiente pregunta: solo se publica la pregunta activa; las instantáneas no incluyen autores ni preguntas próximas.
 - Si al cerrar, saltar o pulsar «Siguiente» no queda ninguna pregunta pendiente, la partida entra en **Espera de pregunta**: no se repite la última ni se avanza solo. El anfitrión o los invitados pueden aportar una pregunta; cuando exista, el anfitrión pulsa «Siguiente» para continuar, o puede finalizar. Una nueva aportación tampoco abre ronda por sí sola.
 
 ## Turno abierto y votación
