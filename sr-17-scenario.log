@@ -1,0 +1,67 @@
+cd web && npm run build
+npm notice run sin-rencores-web@0.1.0 build
+npm notice run vite build
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 72 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.44 kB │ gzip:  0.28 kB
+dist/assets/index-CSFL6kV3.css   16.41 kB │ gzip:  3.55 kB
+dist/assets/index-Bw4v53Bb.js   308.99 kB │ gzip: 94.92 kB
+
+✓ built in 93ms
+go build -o build/sin-rencores .
+go test -count=1 -v -run '^TestIntegracion' ./internal/dominio
+=== RUN   TestIntegracionPartidaCompletaCincoJugadores
+--- PASS: TestIntegracionPartidaCompletaCincoJugadores (0.00s)
+=== RUN   TestIntegracionSaltarYAgotarPreguntas
+=== RUN   TestIntegracionSaltarYAgotarPreguntas/saltar_consume_la_activa_y_abre_la_siguiente_pendiente
+=== RUN   TestIntegracionSaltarYAgotarPreguntas/cerrar_la_última_pregunta_entra_en_espera_y_permite_finalizar
+--- PASS: TestIntegracionSaltarYAgotarPreguntas (0.00s)
+    --- PASS: TestIntegracionSaltarYAgotarPreguntas/saltar_consume_la_activa_y_abre_la_siguiente_pendiente (0.00s)
+    --- PASS: TestIntegracionSaltarYAgotarPreguntas/cerrar_la_última_pregunta_entra_en_espera_y_permite_finalizar (0.00s)
+=== RUN   TestIntegracionAnfitrionDirectorSinVoto
+--- PASS: TestIntegracionAnfitrionDirectorSinVoto (0.00s)
+=== RUN   TestIntegracionDosSalasConEstadosDistintos
+--- PASS: TestIntegracionDosSalasConEstadosDistintos (0.00s)
+PASS
+ok  	github.com/hectorruiz23/sin-rencores/internal/dominio	0.002s
+BIN="build/sin-rencores" NPM="npm" ./scripts/scenario.sh
+escenario-ws OK: dos salas reales, voto y cambio, confirmación privada, control denegado a observador y jugador, cierre y avance, mensajes JSON agregados sin secretos, origen ajeno 403 y frame gigante 1009; reconexión HTTP/WS tras votar sin doble voto ni duplicados, cierre tardío de socket viejo 4409, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y sala B operativa
+npm notice run sin-rencores-web@0.1.0 test:e2e
+npm notice run playwright test
+
+Running 12 tests using 8 workers
+
+(node:479) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:478) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:485) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:481) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:484) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:480) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:482) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:483) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 e2e/acceso.spec.ts:123:1 › valida la lista de preguntas y conserva los datos corregibles (401ms)
+  ✓   4 e2e/acceso.spec.ts:89:1 › crea sala como anfitrión director en pantalla grande sin perfil (354ms)
+  ✓   2 e2e/acceso.spec.ts:40:1 › crea sala como anfitrión jugador con perfil, temporizador y preguntas propias (490ms)
+  ✓   9 e2e/spa.spec.ts:54:3 › carga la SPA sin scroll horizontal en móvil 360×800 (195ms)
+  ✓  10 e2e/spa.spec.ts:54:3 › carga la SPA sin scroll horizontal en televisión 1920×1080 (200ms)
+  ✓  11 e2e/spa.spec.ts:95:1 › los tokens y el texto visible cumplen contraste WCAG (146ms)
+  ✓  12 e2e/spa.spec.ts:187:1 › respeta prefers-reduced-motion y conserva movimiento sin la preferencia (111ms)
+  ✓   7 e2e/acceso.spec.ts:229:1 › la televisión entra solo con PIN como observador sin perfil (611ms)
+  ✓   8 e2e/acceso.spec.ts:285:1 › errores de sala inexistente y nombre duplicado conservan los datos (656ms)
+  ✓   6 e2e/acceso.spec.ts:150:1 › alta por PIN y enlace directo tras refrescar con contextos separados (932ms)
+  ✓   5 e2e/lobby.spec.ts:241:1 › envío vacío y válido de preguntas anónimas no interrumpe la pregunta activa (1.2s)
+  ✓   3 e2e/lobby.spec.ts:85:1 › lobby sincroniza altas y bajas, invita con QR local y deja la TV sin controles (1.6s)
+
+  12 passed (2.1s)
+scenario OK: health, HTML, recurso real, ruta profunda, /j/{pin}, HTTP de identidad temporal (crear, alta, observador, reanudar, límites, logs redactados), WebSocket real (dos salas, voto cambiable, confirmaciones privadas, control denegado, cierre y avance, privacidad JSON, origen ajeno y frame gigante; recarga tras votar sin doble voto ni duplicados, cierre tardío de socket viejo, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y otra sala operativa), /api fuera de la SPA y SPA real en Chromium (móvil y TV, creación con ambas modalidades, alta por PIN y enlace tras refrescar, observador sin perfil, errores con datos conservados, lobby sincronizado con altas y bajas, mínimo de inicio, QR local decodificado, copia de enlace sin privilegios, aportes anónimos vacíos y válidos sin interrumpir la ronda activa y TV sin controles de edición)
