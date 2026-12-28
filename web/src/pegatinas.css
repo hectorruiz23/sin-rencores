@@ -85,6 +85,7 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
   visibility: hidden;
   pointer-events: none;
   user-select: none;
+  font-weight: 1000;
   text-wrap: balance;
 }
 .pandilla { display: flex; justify-content: center; align-items: end; }
