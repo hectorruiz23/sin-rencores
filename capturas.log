@@ -1,0 +1,84 @@
+cd web && npm run build
+npm notice run sin-rencores-web@0.1.0 build
+npm notice run vite build
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 94 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.44 kB │ gzip:   0.28 kB
+dist/assets/index-BUZGGfVW.css   41.11 kB │ gzip:   8.11 kB
+dist/assets/index-DrVkhLhE.js   372.24 kB │ gzip: 105.11 kB
+
+✓ built in 128ms
+go build -tags escenario -o build/sin-rencores-escenario .
+cd web && PLAYWRIGHT_BIN="/home/hector/Projects/sin-rencores-runner-wt/mise-sr-31/build/sin-rencores-escenario" VISUAL_CAPTURAS_DIR="/home/hector/Projects/sin-rencores-runner-wt/mise-sr-31/build/capturas/entrega" npm run test:e2e -- e2e/visual.spec.ts e2e/escenario.spec.ts
+npm notice run sin-rencores-web@0.1.0 test:e2e
+npm notice run playwright test e2e/visual.spec.ts e2e/escenario.spec.ts
+
+Running 2 tests using 2 workers
+
+(node:3197) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:3196) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/29 00:02:24 transporte operacion=crear_sala estado=201 revision=1 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=2 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=3 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=4 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=5 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=6 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=7 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=8 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=9 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=10 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=11 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=12 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=13 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=14 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=15 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=16 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=17 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=18 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=19 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=20 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_observador estado=201 revision=21 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=crear_sala estado=201 revision=1 fase=lobby
+[WebServer] 2026/12/29 00:02:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:24 transporte operacion=alta_jugador estado=201 revision=2 fase=lobby
+[WebServer] 2026/12/29 00:02:25 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:25 transporte operacion=alta_jugador estado=201 revision=3 fase=lobby
+[WebServer] 2026/12/29 00:02:25 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:25 transporte operacion=alta_jugador estado=201 revision=4 fase=lobby
+[WebServer] 2026/12/29 00:02:25 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:25 transporte operacion=alta_observador estado=201 revision=5 fase=lobby
+[WebServer] 2026/12/29 00:02:25 transporte operacion=websocket estado=101
+  ✓  1 e2e/visual.spec.ts:507:1 › genera capturas reproducibles y revisa foco, legibilidad, empates, 20 participantes, textos largos y movimiento reducido (3.0s)
+[WebServer] 2026/12/29 00:02:30 transporte operacion=reanudar estado=200 revision=12 fase=resultado
+[WebServer] 2026/12/29 00:02:30 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:02:34 transporte operacion=reanudar estado=200 revision=20 fase=resultado
+[WebServer] 2026/12/29 00:02:34 transporte operacion=websocket estado=101
+  ✓  2 e2e/escenario.spec.ts:750:1 › partida de demostración: portada, pulla, cariño, pregunta propia neutra, empate, reconexión y final (12.9s)
+
+  2 passed (13.4s)

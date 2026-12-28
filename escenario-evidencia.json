@@ -1,0 +1,199 @@
+{
+  "vista": "portada y partida de demostración SR-31",
+  "fixture": "internal/transporte/escenario_preguntas.json (solo -tags escenario)",
+  "resoluciones": {
+    "movil": "360x800",
+    "tv": "1920x1080"
+  },
+  "toques_portada": 4,
+  "preguntas": [
+    {
+      "texto": "¿Quién es más probable que se apunte el mérito de una idea ajena?",
+      "ronda": 1
+    },
+    {
+      "texto": "¿Quién es más probable que te cuide cuando estás de bajón?",
+      "ronda": 2
+    },
+    {
+      "texto": "¿Quién propone siempre el plan del viernes?",
+      "ronda": 3,
+      "origen": "aporte de jugador"
+    },
+    {
+      "texto": "¿Quién tiene mejor gusto para elegir plan?",
+      "ronda": 4
+    }
+  ],
+  "rondas": [
+    {
+      "pregunta": "¿Quién es más probable que se apunte el mérito de una idea ajena?",
+      "podio": [
+        {
+          "nombre": "Ana",
+          "avatar": "gato",
+          "porcentaje": 100,
+          "aspecto": "tirita",
+          "reaccion": "palazo"
+        }
+      ]
+    },
+    {
+      "pregunta": "¿Quién es más probable que te cuide cuando estás de bajón?",
+      "podio": [
+        {
+          "nombre": "Ana",
+          "avatar": "gato",
+          "porcentaje": 75,
+          "aspecto": "feliz",
+          "reaccion": "curacion"
+        },
+        {
+          "nombre": "Bruno",
+          "avatar": "osa",
+          "porcentaje": 25,
+          "aspecto": "feliz",
+          "reaccion": "ninguna"
+        }
+      ]
+    },
+    {
+      "pregunta": "¿Quién propone siempre el plan del viernes?",
+      "podio": [
+        {
+          "nombre": "Héctor",
+          "avatar": "zorro",
+          "porcentaje": 50,
+          "aspecto": "feliz",
+          "reaccion": "ninguna"
+        },
+        {
+          "nombre": "Bruno",
+          "avatar": "osa",
+          "porcentaje": 25,
+          "aspecto": "feliz",
+          "reaccion": "ninguna"
+        },
+        {
+          "nombre": "Carla",
+          "avatar": "buho",
+          "porcentaje": 25,
+          "aspecto": "feliz",
+          "reaccion": "ninguna"
+        }
+      ]
+    },
+    {
+      "pregunta": "¿Quién tiene mejor gusto para elegir plan?",
+      "podio": [
+        {
+          "nombre": "Bruno",
+          "avatar": "osa",
+          "porcentaje": 50,
+          "aspecto": "feliz",
+          "reaccion": "ninguna"
+        },
+        {
+          "nombre": "Carla",
+          "avatar": "buho",
+          "porcentaje": 50,
+          "aspecto": "feliz",
+          "reaccion": "ninguna"
+        }
+      ]
+    }
+  ],
+  "clasificacion": [
+    {
+      "posicion": 1,
+      "nombre": "Ana",
+      "avatar": "gato",
+      "aspecto": "feliz",
+      "aciertos": 4
+    },
+    {
+      "posicion": 1,
+      "nombre": "Bruno",
+      "avatar": "osa",
+      "aspecto": "feliz",
+      "aciertos": 4
+    },
+    {
+      "posicion": 3,
+      "nombre": "Héctor",
+      "avatar": "zorro",
+      "aspecto": "feliz",
+      "aciertos": 3
+    },
+    {
+      "posicion": 4,
+      "nombre": "Carla",
+      "avatar": "buho",
+      "aspecto": "feliz",
+      "aciertos": 2
+    }
+  ],
+  "reconexion": {
+    "television_en_resultado_palazo": "mismo podio y aspecto tirita, sin repetir golpe",
+    "anfitrion_en_resultado_curacion": "misma identidad, controles y podio feliz, sin repetir curación"
+  },
+  "privacidad": {
+    "secretosEnDomUrlOLocalStorage": false,
+    "credencialEnSessionStorage": true,
+    "sinVotosAjenosEnSnapshots": true,
+    "sinAutoresNiPendientes": true,
+    "tvSinControlesNiVoto": true,
+    "clavesProhibidasEnFrames": []
+  },
+  "indicadores": {
+    "egoODanoEnDomOFrames": false,
+    "medidoresEnPodioOFinal": 0,
+    "clasificacionSoloEnFinal": true
+  },
+  "capturas": [
+    "portada-movil.png",
+    "portada-tv.png",
+    "escenario-lobby-movil.png",
+    "escenario-lobby-tv.png",
+    "escenario-pulla-movil.png",
+    "escenario-pulla-tv.png",
+    "escenario-palazo-movil.png",
+    "escenario-palazo-tv.png",
+    "escenario-carino-movil.png",
+    "escenario-carino-tv.png",
+    "escenario-curacion-movil.png",
+    "escenario-curacion-tv.png",
+    "escenario-neutro-movil.png",
+    "escenario-neutro-tv.png",
+    "escenario-empate-movil.png",
+    "escenario-empate-tv.png",
+    "escenario-final-movil.png",
+    "escenario-final-tv.png"
+  ],
+  "secuencias": [
+    "secuencia-palazo-movil-01.png",
+    "secuencia-palazo-movil-02.png",
+    "secuencia-palazo-movil-03.png",
+    "secuencia-palazo-movil-04.png",
+    "secuencia-palazo-movil-05.png",
+    "secuencia-palazo-movil-06.png",
+    "secuencia-palazo-tv-01.png",
+    "secuencia-palazo-tv-02.png",
+    "secuencia-palazo-tv-03.png",
+    "secuencia-palazo-tv-04.png",
+    "secuencia-palazo-tv-05.png",
+    "secuencia-palazo-tv-06.png",
+    "secuencia-curacion-movil-01.png",
+    "secuencia-curacion-movil-02.png",
+    "secuencia-curacion-movil-03.png",
+    "secuencia-curacion-movil-04.png",
+    "secuencia-curacion-movil-05.png",
+    "secuencia-curacion-movil-06.png",
+    "secuencia-curacion-tv-01.png",
+    "secuencia-curacion-tv-02.png",
+    "secuencia-curacion-tv-03.png",
+    "secuencia-curacion-tv-04.png",
+    "secuencia-curacion-tv-05.png",
+    "secuencia-curacion-tv-06.png"
+  ]
+}

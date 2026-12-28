@@ -1,0 +1,47 @@
+cd web && npm run build
+npm notice run sin-rencores-web@0.1.0 build
+npm notice run vite build
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 94 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.44 kB │ gzip:   0.28 kB
+dist/assets/index-BUZGGfVW.css   41.11 kB │ gzip:   8.11 kB
+dist/assets/index-DrVkhLhE.js   372.24 kB │ gzip: 105.11 kB
+
+✓ built in 183ms
+cd web && npm run test
+npm notice run sin-rencores-web@0.1.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /home/hector/Projects/sin-rencores-runner-wt/mise-sr-31/web
+
+ ✓ src/cliente/protocolo.test.ts (7 tests) 12ms
+ ✓ src/protocol.test.ts (7 tests) 23ms
+ ✓ src/formulario.test.ts (3 tests) 5ms
+ ✓ src/sonido.test.ts (4 tests) 11ms
+ ✓ src/partidas.test.ts (4 tests) 21ms
+ ✓ src/cliente/http.test.ts (5 tests) 16ms
+ ✓ src/App.test.tsx (3 tests) 13ms
+ ✓ src/cliente/sesion.test.ts (17 tests) 35ms
+ ✓ src/cliente/useSesion.test.tsx (5 tests) 67ms
+ ✓ src/componentes/componentes.test.tsx (24 tests) 410ms
+ ✓ src/pantallas/pantallas.test.tsx (11 tests) 638ms
+ ✓ src/pantallas/sesion.test.tsx (34 tests) 752ms
+
+ Test Files  12 passed (12)
+      Tests  124 passed (124)
+   Start at  00:01:59
+   Duration  1.36s (tests 43%, environment 38%, import 13%, transform 5%, worker 1%)
+
+cd web && npm run typecheck
+npm notice run sin-rencores-web@0.1.0 typecheck
+npm notice run tsc --noEmit
+go test -race ./...
+ok  	github.com/hectorruiz23/sin-rencores	1.091s
+?   	github.com/hectorruiz23/sin-rencores/cmd/escenario	[no test files]
+ok  	github.com/hectorruiz23/sin-rencores/internal/dominio	(cached)
+ok  	github.com/hectorruiz23/sin-rencores/internal/salas	(cached)
+ok  	github.com/hectorruiz23/sin-rencores/internal/transporte	(cached)
+go build -o build/sin-rencores .
