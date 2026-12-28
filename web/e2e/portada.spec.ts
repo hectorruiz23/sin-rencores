@@ -125,6 +125,30 @@ test('recorre la secuencia de toques en 320 px sin saltos ni desbordamiento', as
     expect(base.nav?.top ?? 0).toBeGreaterThan(0)
     expect(base.titulo?.height ?? 0).toBeGreaterThan(0)
 
+    // La medida invisible solo reserva el alto correcto si se dibuja con la
+    // misma tipografía que el h1; si difiere, el ancho de línea cambia según
+    // la fuente instalada y el título da un salto de línea en otro equipo.
+    const tipografia = await page.evaluate(() => {
+      const leer = (selector: string) => {
+        const estilo = getComputedStyle(
+          document.querySelector(selector) as Element,
+        )
+        return {
+          familia: estilo.fontFamily,
+          tamano: estilo.fontSize,
+          peso: estilo.fontWeight,
+          interlineado: estilo.lineHeight,
+          espaciado: estilo.letterSpacing,
+          equilibrio: estilo.textWrap,
+        }
+      }
+      return {
+        titulo: leer('.portada__titulo > h1'),
+        medida: leer('.portada__titulo > .portada__titulo-medida'),
+      }
+    })
+    expect(tipografia.medida).toEqual(tipografia.titulo)
+
     const comprobarEstable = async (paso: string) => {
       const medidas = await medirPortada(page)
       expect(medidas.viewport, `${paso}: viewport`).toBe(320)

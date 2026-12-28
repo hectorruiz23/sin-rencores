@@ -75,8 +75,13 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
   margin: 0;
   max-width: 100%;
   font-size: min(15vw, 4.85rem);
+  /* La medida invisible mide el peor caso: comparte peso y equilibrio con el
+     h1 para que su alto no dependa de la fuente del sistema (DejaVu en CI
+     rompe más y el título crecería una línea al llegar a «Sin Rencores...?»). */
+  font-weight: 1000;
   line-height: .87;
   letter-spacing: -.075em;
+  text-wrap: balance;
   text-shadow: 0 .05em var(--superficie);
   text-align: center;
   overflow-wrap: anywhere;
