@@ -1247,7 +1247,8 @@ test('alta tardía y recarga conservan identidad, voto y elegibilidad en la rond
     await expect(
       tv.getByRole('list', { name: 'Candidatos' }).getByRole('listitem'),
     ).toHaveCount(5)
-    await expect(tv.getByText('Daniel')).toBeVisible()
+    await expect(tv.getByRole('list', { name: 'Candidatos' })).toContainText('Daniel')
+    await expect(candidato(host, 'Daniel')).toBeVisible()
     await expect(
       daniel.getByText('Entraste tarde: en esta ronda no votas; sí en la siguiente.'),
     ).toHaveCount(0)
