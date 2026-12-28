@@ -70,6 +70,15 @@ Con `prefers-reduced-motion: reduce` activo:
 - No hay desplazamientos automáticos de listas ni avisos parpadeantes. Los mensajes se muestran y se retiran sin movimiento.
 - Aunque la preferencia no esté activa, no se usa destello, parpadeo rápido, animación que impida leer ni movimiento que tape la pregunta o los nombres. Ninguna información depende del movimiento.
 
+### Avatares: aspectos, reacciones y sonido
+
+`web/src/componentes/Avatar.tsx` y los estilos compartidos de `web/src/styles.css` y `web/src/pegatinas.css` dibujan las 16 siluetas locales con dos propiedades opcionales y desacopladas del servidor:
+
+- **Aspectos progresivos y reversibles.** `aspecto` admite `feliz` (0), `tirita` (1), `ojo_morado` (2), `vendas` (3) y `alma` (4), o su número de nivel. Cada nivel añade una marca dibujada en SVG sobre la silueta, con formas distintas (tirita con punto central, anillo morado alrededor del ojo con marcas de hinchazón, dos vendas con rayado y pequeño fantasma saliendo de la cabeza) que no dependen solo del color. Al bajar de nivel desaparecen las marcas de los niveles superiores; nunca se añaden cifras, barras, medidores ni texto de daño. El avatar sigue oculto a lectores de pantalla (`aria-hidden`, `alt=""`) porque el nombre acompaña en texto.
+- **Reacciones de un solo uso.** `reaccion="golpe"` hace entrar un palo desde arriba, muestra una estrella de impacto, aplasta un instante al avatar y lo rebota hasta su forma original. `reaccion="carino"` suelta corazones y retira las heridas del aspecto activo. Las capas de reacción terminarán invisibles (`pointer-events: none`) y no desplazan el diseño; `claveReaccion` permite repetir la misma reacción sin desmontar el avatar y `reaccion={null}` deja solo el aspecto persistente. No cubren caras ni controles de forma permanente.
+- **Movimiento reducido.** Con `prefers-reduced-motion: reduce` no hay animaciones ni capas transitorias en movimiento: se muestra una viñeta estática pequeña en la esquina superior derecha (estrella de impacto o corazón), fuera del centro de la cara y con `pointer-events: none`, y el cariño retira las heridas de inmediato. La viñeta no depende solo del color.
+- **Sonido cómico silenciable.** `web/src/sonido.ts` sintetiza con Web Audio el golpe y el cariño, sin recursos externos ni peticiones de red, y lee/guarda la preferencia en almacenamiento local. La portada ofrece el botón «Sonido cómico: activado/silenciado» (`aria-pressed`, texto explícito, icono de altavoz con o sin ondas) para silenciarlo; si `AudioContext` no existe, la creación o reanudación falla por bloqueo del navegador, el sonido devuelve silencio sin lanzar errores y la animación continúa.
+
 ### Objetivos táctiles, márgenes y composición
 
 **Móvil 360×800 (orientación vertical prioritaria).**
