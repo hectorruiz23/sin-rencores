@@ -76,7 +76,7 @@ Los valores iniciales completos están en [PRODUCT.md](PRODUCT.md#valores-inicia
 - **Abstención**: es no emitir voto antes del cierre. No existe voto nulo ni retirada del voto emitido; quien ya votó solo puede cambiarlo por otro candidato. Quien se abstiene no suma al total de votos, no entra en el denominador de porcentajes y recibe 0 puntos en la ronda. Un alta tardía durante el turno abierto tampoco vota en esa ronda.
 - Los jugadores pueden aportar preguntas mientras el turno está abierto o en pausa; las aportaciones van al carril preferente.
 - El servidor fija el plazo y lo hace cumplir con su reloj. En rondas temporizadas el turno se cierra automáticamente al vencer; en rondas ilimitadas no hay vencimiento automático y el anfitrión decide el cierre. Un voto válido recibido antes del cierre cuenta; si el último voto coincide con el vencimiento, el servidor resuelve el cierre de forma atómica y solo existe un cierre y un resultado por ronda. Repetir un cierre o recibir mensajes tardíos no vuelve a puntuar ni a mostrar el podio.
-- **Privacidad del voto**: la elección y la confirmación de voto solo llegan al dispositivo del votante. Nunca se envían votos individuales al anfitrión, a la televisión, a otros jugadores ni a los logs. Hasta el cierre solo el votante conoce su elección.
+- **Privacidad del voto**: la elección y la confirmación de voto solo llegan al dispositivo del votante. Nunca se envían votos individuales al anfitrión, a la televisión, a otros jugadores ni a los logs. Hasta el cierre solo el votante conoce su elección. El progreso agregado de participación (cuántos votantes congelados ya votaron sobre el total, sin desglose por persona ni por candidato) sí es público y se muestra en la televisión; un cambio de voto no lo duplica.
 
 ## Pausa, cierre y avance manual
 
@@ -121,8 +121,8 @@ Los valores iniciales completos están en [PRODUCT.md](PRODUCT.md#valores-inicia
   - autores de preguntas;
   - secretos de reconexión ajenos;
   - preguntas pendientes o la siguiente pregunta;
-  - la distribución completa de votos ni marcadores o rankings antes del final.
-- El anfitrión tampoco puede ver votos individuales, autores ni secretos ajenos. Los observadores no tienen identidad de jugador ni acciones.
+  - la distribución completa de votos, los recuentos por candidato, el desglose por persona y tampoco marcadores o rankings antes del final.
+- El anfitrión tampoco puede ver votos individuales, autores ni secretos ajenos. Los observadores no tienen identidad de jugador ni acciones. Lo único agregado que se comparte durante la ronda es `progreso` (`emitidos` de `total` votantes congelados), sin atribución a personas ni a candidatos.
 - Los enlaces públicos, QR y PIN solo identifican la sala. Copiar un enlace no concede privilegios de anfitrión; la credencial privada de reconexión nunca viaja en URL, QR, historial ni logs.
 - Las pantallas están en español; el móvil táctil es la superficie prioritaria para jugar y dirigir y la televisión la superficie opcional de observación a distancia.
 

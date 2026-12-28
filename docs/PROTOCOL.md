@@ -2,7 +2,7 @@
 
 Este documento fija el contrato de red y de mensajes de Sin Rencores: endpoints de creación, alta, reanudación y WebSocket; credenciales; comandos; snapshots; revisiones; tiempo, plazo y pausa; proyecciones por rol en cada fase; rechazos y reconexión. La arquitectura que lo sostiene está en [ARCHITECTURE.md](ARCHITECTURE.md), las reglas funcionales en [GAME_RULES.md](GAME_RULES.md), los recorridos y esquemas de interfaz en [UX.md](UX.md) y el alcance en [PRODUCT.md](PRODUCT.md).
 
-El contrato y sus ejemplos compartidos están definidos. La capa de salas en memoria implementa el registro, el ciclo de vida, los plazos y las suscripciones en `internal/salas`; las proyecciones por rol viven en `internal/dominio/proyeccion.go`; y el transporte de creación, alta, observador, reanudación y canal WebSocket `/api/salas/{pin}/ws` está implementado en `internal/transporte`, junto con la ruta pública SPA `/j/{pin}`. El cálculo de puntuaciones, podio y clasificación final vive en el dominio. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
+El contrato y sus ejemplos compartidos están definidos. La capa de salas en memoria implementa el registro, el ciclo de vida, los plazos y las suscripciones en `internal/salas`; las proyecciones por rol viven en `internal/dominio/proyeccion.go` e incluyen el progreso agregado de participación (`progreso`) de la ronda activa sin desglose por persona; y el transporte de creación, alta, observador, reanudación y canal WebSocket `/api/salas/{pin}/ws` está implementado en `internal/transporte`, junto con la ruta pública SPA `/j/{pin}`. El cálculo de puntuaciones, podio y clasificación final vive en el dominio. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
 
 ## Alcance y versionado
 
@@ -162,7 +162,7 @@ El detalle de cada código, incluidos los errores de WebSocket, está en la [tab
 - La **credencial** es un secreto individual por dispositivo y sesión: cadena opaca con prefijo `sr_` seguido de al menos 32 bytes aleatorios codificados en base64url (`[A-Za-z0-9_-]`). El servidor genera una nueva en cada creación, alta de jugador u alta de observador; la almacena solo como hash junto al rol, la sala y el jugador asociado; y la entrega una única vez en el cuerpo de esa respuesta.
 - El dispositivo la guarda en almacenamiento privado de la aplicación (por ejemplo, `sessionStorage` o almacenamiento local de su origen), asociada al PIN, y la envía en `Authorization: Bearer` para `reanudar` o en el primer frame `autenticar` del WebSocket. **Nunca** viaja en URL, QR, query string, historial del navegador, logs del servidor ni mensajes dirigidos a otros clientes. El anfitrión tampoco puede leer las credenciales ajenas.
 - La credencial de anfitrión se obtiene solo al crear la sala y es la que autoriza los controles de flujo de esa sesión. Copiar el enlace público o el PIN no concede credencial de anfitrión. El servidor no acepta el PIN como sustituto de una credencial para reanudar o para controlar.
-- El voto individual y la confirmación de voto pertenecen a la sesión que votó. El campo `tu.voto` solo aparece en el snapshot de esa sesión; el resto de sesiones, incluida la del anfitrión, reciben el mismo snapshot público sin `tu.voto` ni recuentos.
+- El voto individual y la confirmación de voto pertenecen a la sesión que votó. El campo `tu.voto` solo aparece en el snapshot de esa sesión; el resto de sesiones, incluida la del anfitrión, reciben el mismo snapshot público sin `tu.voto` ni recuentos por persona o candidato (solo el `progreso` agregado de participación).
 
 ## Mensajes
 
@@ -231,6 +231,7 @@ Cada snapshot es una proyección completa del estado de la sala para una sesión
 | `fase` | `lobby`, `turno_abierto`, `pausa`, `resultado`, `espera_pregunta` o `finalizado` | Fase visible de la sala. |
 | `sala` | objeto | `pin` (público), `modalidad` (`anfitrion_jugador` o `anfitrion_director`), `temporizador_s` (`15`, `30`, `45`, `60` o `null` para ilimitado) y `url_publica` (`/j/{pin}`). Nunca contiene credenciales. |
 | `plazo` | objeto o `null` | Solo en `turno_abierto` y `pausa`. `tipo`: `temporizado` o `ilimitado`; `vence_en`: RFC 3339 UTC o `null` (ilimitada o pausa); `restante_ms`: entero ≥ 0 o `null` (ilimitada); en pausa de una ronda temporizada `vence_en` es `null` y `restante_ms` es el tiempo congelado. |
+| `progreso` | objeto o `null` | Solo en `turno_abierto` y `pausa`: `{ "emitidos": entero ≥ 0, "total": entero ≥ 1 }` con `emitidos ≤ total`. `emitidos` es cuántos votantes congelados únicos de la ronda ya emitieron su voto y `total` cuántos votantes congelados tiene la ronda (`ronda.candidatos`). En `pausa` queda congelado. Es idéntico para todos los roles, sin desglose por persona ni por candidato. En el resto de fases es `null`. |
 | `pausa` | objeto | Siempre presente: `activa` (booleano) y `desde` (RFC 3339 UTC o `null`). `activa` es `true` exactamente en `fase: "pausa"`. |
 | `lobby` | objeto o `null` | Solo en `lobby`: `jugadores`, lista en orden de entrada con `id`, `nombre`, `avatar` y `anfitrion` (booleano). El director no aparece. |
 | `ronda` | objeto o `null` | Solo en `turno_abierto` y `pausa`: `id` (nuevo por ronda, nunca reutilizado), `numero` (entero ≥ 1), `pregunta` (texto de la pregunta activa) y `candidatos` (lista en orden de entrada con `id`, `nombre`, `avatar`; no incluye altas tardías de esa ronda). |
@@ -313,14 +314,15 @@ Reglas adicionales de proyección:
 - Un alta tardía durante `turno_abierto` o `pausa` recibe la `ronda` activa y sus `candidatos`, pero no aparece en `candidatos`, su `puede_votar` es `false` y su primer turno elegible es la siguiente ronda.
 - El anfitrión director y el observador nunca reciben `tu.jugador` ni `tu.voto`. El observador nunca recibe `controles` y no puede aportar.
 - La clasificación final es idéntica para los cuatro roles; los únicos datos distintos por rol en `finalizado` son los de `tu` (identidad propia del jugador o anfitrión jugador).
-- Las preguntas pendientes, la siguiente pregunta, el número de preguntas pendientes, los autores, la distribución de votos, los recuentos de votos y cualquier marcador anterior a `finalizado` no existen en ninguna proyección.
+- Las preguntas pendientes, la siguiente pregunta, el número de preguntas pendientes, los autores, la distribución de votos, los recuentos por candidato o persona y cualquier marcador anterior a `finalizado` no existen en ninguna proyección; durante la ronda activa solo existe el agregado público `progreso`.
 
 ### Resultados, anonimato y datos prohibidos
 
 Los snapshots de `resultado` y `finalizado`, las confirmaciones, los errores y los logs cumplen estas prohibiciones, comprobadas por los tests de contrato:
 
 - **Resultado solo agregado:** `resultado` contiene únicamente `pregunta` y `podio`; cada entrada del podio tiene solo `nombre`, `avatar` y `porcentaje`, con un máximo de tres entradas. No incluye `votos`, `total_votos`, `abstenciones`, `distribucion`, `puntos`, `aciertos` ni `clasificacion`.
-- **Sin votos ajenos:** ningún snapshot contiene votos de otra sesión ni un mapa o lista de votos individuales. La única excepción es `tu.voto` en el snapshot de la propia sesión votante durante la ronda activa. En `resultado` y `finalizado`, `tu.voto` es siempre `null`.
+- **Sin votos ajenos:** ningún snapshot contiene votos de otra sesión ni un mapa o lista de votos individuales. Las únicas excepciones son `tu.voto` en el snapshot de la propia sesión votante durante la ronda activa y el agregado `progreso` (`emitidos` y `total`), que no asocia un voto con una persona ni con un candidato y es idéntico para todos los roles. En `resultado` y `finalizado`, `tu.voto` y `progreso` son siempre `null`.
+- **Progreso agregado sin atribución:** en `turno_abierto` y `pausa` todos los roles reciben el mismo `progreso`. `emitidos` cuenta votantes congelados únicos que ya votaron: un cambio de voto no lo aumenta y la pausa lo congela. `total` es el número de votantes congelados de la ronda e incluye a quienes se desconectaron durante ella; un alta tardía no entra en `total`. No existe desglose por persona ni recuento por candidato hasta `resultado`.
 - **Sin autores:** no existe ningún campo `autor`, `autores`, `propuesto_por` o similar en snapshots, confirmaciones, errores, logs ni ejemplos; los aportes se guardan sin autor y la pregunta activa no lo revela.
 - **Sin secretos:** las credenciales solo aparecen en el cuerpo de la creación o alta que las emite (campo `credencial` de la sesión propia). Ningún snapshot, confirmación, error, URL pública, QR, log ni mensaje ajeno contiene credenciales, `Authorization` ni tokens. Los ejemplos de protocolo usan credenciales ficticias y los tests verifican que no se filtran a snapshots ni a otros campos.
 - **Sin preguntas pendientes ni marcadores anticipados:** fuera de `resultado` y `finalizado` no se exponen puntos, aciertos, ranking ni posiciones; en `resultado` no hay clasificación ni puntos; `clasificacion` solo aparece en `finalizado`. Las preguntas pendientes y la siguiente pregunta nunca se envían; los controles solo exponen booleanos de disponibilidad calculados por el servidor.
@@ -389,12 +391,12 @@ Los ficheros de `testdata/protocol/` son casos completos de intercambio (`entrad
 | Caso | Fichero | Qué fija |
 | --- | --- | --- |
 | `alta` | [alta.json](../testdata/protocol/alta.json) | `POST /api/salas/{pin}/jugadores` con respuesta `201`, credencial propia separada del PIN y snapshot de `lobby` con rol `jugador` |
-| `voto` | [voto.json](../testdata/protocol/voto.json) | Primer `votar` por WS, confirmación privada y snapshot `turno_abierto` con `tu.voto` propio sin votos ajenos ni recuentos |
-| `cambio` | [cambio.json](../testdata/protocol/cambio.json) | `cambiar_voto` en la misma ronda, confirmación y snapshot con el voto sustituido sin duplicar |
-| `pausa` | [pausa.json](../testdata/protocol/pausa.json) | `pausar` del anfitrión, fase `pausa`, `plazo.vence_en = null`, `restante_ms = 7000`, voto propio conservado y controles de host |
+| `voto` | [voto.json](../testdata/protocol/voto.json) | Primer `votar` por WS, confirmación privada y snapshot `turno_abierto` con `tu.voto` propio y progreso agregado `1 de 5`, sin votos ajenos ni recuentos por candidato |
+| `cambio` | [cambio.json](../testdata/protocol/cambio.json) | `cambiar_voto` en la misma ronda, confirmación y snapshot con el voto sustituido sin duplicar; el progreso agregado sigue en `1 de 5` |
+| `pausa` | [pausa.json](../testdata/protocol/pausa.json) | `pausar` del anfitrión, fase `pausa`, `plazo.vence_en = null`, `restante_ms = 7000`, progreso congelado `2 de 5`, voto propio conservado y controles de host |
 | `error` | [error.json](../testdata/protocol/error.json) | Rechazo `turno_en_pausa` con `id`, `revision` sin cambios, `reintentable: true` y mensaje en español |
-| `resultado` | [resultado.json](../testdata/protocol/resultado.json) | Cierre manual en sala ilimitada, `resultado` solo agregado (pregunta y podio top 3 con porcentajes), sin votos, distribución, autores ni puntos |
-| `final` | [final.json](../testdata/protocol/final.json) | `finalizar` desde resultado, snapshot `finalizado` con clasificación por aciertos y posiciones compartidas, controles apagados y sin secretos |
+| `resultado` | [resultado.json](../testdata/protocol/resultado.json) | Cierre manual en sala ilimitada, `resultado` solo agregado (pregunta y podio top 3 con porcentajes), `progreso = null`, sin votos, distribución, autores ni puntos |
+| `final` | [final.json](../testdata/protocol/final.json) | `finalizar` desde resultado, snapshot `finalizado` con clasificación por aciertos y posiciones compartidas, `progreso = null`, controles apagados y sin secretos |
 
 Los ficheros se validan con decodificación estricta (sin campos desconocidos), comprobaciones de campos obligatorios, coherencia de revisiones, confirmaciones y errores, y aserciones de privacidad desde los dos lenguajes del repositorio:
 

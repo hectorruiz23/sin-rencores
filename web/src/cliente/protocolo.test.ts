@@ -187,6 +187,37 @@ describe('protocolo compartido con los JSON de Go', () => {
     ).toEqual({ texto: '' })
   })
 
+  it('valida el progreso agregado solo en la ronda activa y coherente con los candidatos', () => {
+    const turno = votoJson.salida.mensajes.find(
+      (mensaje) => mensaje.tipo === 'snapshot',
+    )
+    if (!turno || turno.tipo !== 'snapshot') {
+      throw new Error('falta snapshot de voto')
+    }
+    expect(leerSnapshot(turno, 'turno').progreso).toEqual({ emitidos: 1, total: 5 })
+    expect(() =>
+      leerSnapshot({ ...turno, progreso: null }, 'sin-progreso'),
+    ).toThrow()
+    expect(() =>
+      leerSnapshot(
+        { ...turno, progreso: { emitidos: 1, total: 4 } },
+        'progreso-incoherente',
+      ),
+    ).toThrow()
+    expect(() =>
+      leerSnapshot(
+        { ...turno, progreso: { emitidos: 6, total: 5 } },
+        'progreso-excedido',
+      ),
+    ).toThrow()
+    expect(() =>
+      leerSnapshot(
+        { ...altaJson.salida.cuerpo.snapshot, progreso: { emitidos: 0, total: 1 } },
+        'progreso-en-lobby',
+      ),
+    ).toThrow()
+  })
+
   it('rechaza campos desconocidos, tipos incorrectos, comandos entrantes y secretos mal formados', () => {
     expect(() => leerSnapshot({ ...altaJson.salida.cuerpo.snapshot, campo_extra: 1 }, 'x')).toThrow()
     expect(() =>

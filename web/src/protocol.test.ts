@@ -155,6 +155,7 @@ describe('testdata/protocol', () => {
     expect(snapshot.tu.controles).toBeNull()
     expect(snapshot.tu.puede_votar).toBe(false)
     expect(snapshot.tu.puede_aportar).toBe(true)
+    expect(snapshot.progreso).toBeNull()
   })
 
   it('voto y cambio confirman solo al votante y exponen su propio voto sin votos ajenos', () => {
@@ -175,6 +176,7 @@ describe('testdata/protocol', () => {
       expect(snapshot.tu.voto).toEqual({ ronda_id: 'r-1', candidato_id: candidato })
       expect(snapshot.tu.puede_votar).toBe(true)
       expect(snapshot.tu.controles).toBeNull()
+      expect(snapshot.progreso).toEqual({ emitidos: 1, total: 5 })
       expect(snapshot.ronda?.candidatos.some((c) => c.id === candidato)).toBe(true)
       sinClavesProhibidas(fixture.salida, `${caso}.salida`)
       expect(JSON.stringify(fixture.salida)).not.toContain('sr_')
@@ -199,6 +201,7 @@ describe('testdata/protocol', () => {
     })
     expect(snapshot.tu.rol).toBe('anfitrion_jugador')
     expect(snapshot.tu.voto).toEqual({ ronda_id: 'r-1', candidato_id: 'j-maria' })
+    expect(snapshot.progreso).toEqual({ emitidos: 2, total: 5 })
     expect(snapshot.tu.puede_votar).toBe(false)
     expect(snapshot.tu.controles).toEqual({
       iniciar: false,
@@ -255,6 +258,7 @@ describe('testdata/protocol', () => {
     expect(snapshot.clasificacion).toBeNull()
     expect(snapshot.ronda).toBeNull()
     expect(snapshot.plazo).toBeNull()
+    expect(snapshot.progreso).toBeNull()
     expect(snapshot.tu.controles).toEqual({
       iniciar: false,
       pausar: false,
@@ -307,6 +311,7 @@ describe('testdata/protocol', () => {
     expect(snap.resultado).toBeNull()
     expect(snap.plazo).toBeNull()
     expect(snap.tu.voto).toBeNull()
+    expect(snap.progreso).toBeNull()
     expect(snap.tu.puede_votar).toBe(false)
     expect(snap.tu.puede_aportar).toBe(false)
     expect(snap.tu.controles).toEqual({

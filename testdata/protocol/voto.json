@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "voto",
-  "descripcion": "Primer voto de Laura en la ronda 1 durante un turno abierto temporizado. El servidor confirma el comando solo a Laura y le envía su snapshot con tu.voto; el snapshot no incluye recuentos, votos ajenos, autores ni la distribución de votos.",
+  "descripcion": "Primer voto de Laura en la ronda 1 durante un turno abierto temporizado. El servidor confirma el comando solo a Laura y le envía su snapshot con tu.voto y el progreso agregado (1 de 5 votantes, sin desglose por persona ni por candidato); el snapshot no incluye recuentos por candidato, votos ajenos, autores ni la distribución de votos.",
   "entrada": {
     "transporte": "ws",
     "ruta": "/api/salas/K7M2QX/ws",
@@ -40,6 +40,10 @@
           "tipo": "temporizado",
           "vence_en": "2026-11-18T18:00:30.000Z",
           "restante_ms": 28000
+        },
+        "progreso": {
+          "emitidos": 1,
+          "total": 5
         },
         "pausa": {
           "activa": false,

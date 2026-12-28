@@ -154,12 +154,15 @@ func TestProyeccionPorRolYFase(t *testing.T) {
 				if hostSnap.Lobby == nil || jugadorSnap.Lobby == nil || observadorSnap.Lobby == nil {
 					t.Fatalf("falta lobby en %s", fase)
 				}
-				if hostSnap.Ronda != nil || hostSnap.Plazo != nil || hostSnap.Resultado != nil || hostSnap.Clasificacion != nil {
+				if hostSnap.Ronda != nil || hostSnap.Plazo != nil || hostSnap.Progreso != nil || hostSnap.Resultado != nil || hostSnap.Clasificacion != nil {
 					t.Fatalf("campos de otra fase presentes en %s", fase)
 				}
 			case FaseTurnoAbierto:
 				if hostSnap.Ronda == nil || hostSnap.Plazo == nil {
 					t.Fatalf("falta ronda o plazo en %s", fase)
+				}
+				if hostSnap.Progreso == nil || *hostSnap.Progreso != (ProgresoSnapshot{Emitidos: 0, Total: len(hostSnap.Ronda.Candidatos)}) {
+					t.Fatalf("progreso inicial en %s = %+v", fase, hostSnap.Progreso)
 				}
 				if !hostSnap.Tu.PuedeVotar || !jugadorSnap.Tu.PuedeVotar {
 					t.Fatalf("los jugadores deberían poder votar en %s", fase)
@@ -168,13 +171,19 @@ func TestProyeccionPorRolYFase(t *testing.T) {
 				if hostSnap.Resultado == nil || hostSnap.Resultado.Podio == nil {
 					t.Fatalf("falta resultado en %s", fase)
 				}
+				if hostSnap.Progreso != nil {
+					t.Fatalf("resultado no debe exponer progreso de ronda")
+				}
 			case FaseEsperaPregunta:
-				if hostSnap.Lobby != nil || hostSnap.Ronda != nil || hostSnap.Resultado != nil || hostSnap.Plazo != nil || hostSnap.Clasificacion != nil {
+				if hostSnap.Lobby != nil || hostSnap.Ronda != nil || hostSnap.Resultado != nil || hostSnap.Plazo != nil || hostSnap.Progreso != nil || hostSnap.Clasificacion != nil {
 					t.Fatalf("espera_pregunta con campos de otra fase")
 				}
 			case FaseFinalizado:
 				if hostSnap.Clasificacion == nil || jugadorSnap.Clasificacion == nil || observadorSnap.Clasificacion == nil {
 					t.Fatalf("falta clasificación final")
+				}
+				if hostSnap.Progreso != nil || jugadorSnap.Progreso != nil || observadorSnap.Progreso != nil {
+					t.Fatalf("finalizado no debe exponer progreso de ronda")
 				}
 				if !reflect.DeepEqual(hostSnap.Clasificacion, jugadorSnap.Clasificacion) ||
 					!reflect.DeepEqual(hostSnap.Clasificacion, observadorSnap.Clasificacion) {
@@ -305,6 +314,9 @@ func TestProyeccionTurnoPausaVotoPropioYTardia(t *testing.T) {
 	if !hostSnap.Tu.PuedeVotar {
 		t.Fatal("el anfitrión jugador debe poder votar en turno abierto")
 	}
+	if hostSnap.Progreso == nil || *hostSnap.Progreso != (ProgresoSnapshot{Emitidos: 0, Total: 3}) {
+		t.Fatalf("progreso inicial del turno incorrecto: %+v", hostSnap.Progreso)
+	}
 	trVoto := partida.AplicarEn(t0.Add(2*time.Second), Comando{
 		Nombre: ComandoVotar, SesionID: sesiones["María"], RondaID: rondaID, CandidatoID: pabloID,
 	})
@@ -320,6 +332,11 @@ func TestProyeccionTurnoPausaVotoPropioYTardia(t *testing.T) {
 	}
 	if hostSnap.Tu.Voto != nil || pabloSnap.Tu.Voto != nil {
 		t.Fatalf("el voto ajeno no debe aparecer en otro snapshot")
+	}
+	for nombre, snap := range map[string]Snapshot{"María": mariaSnap, "Héctor": hostSnap, "Pablo": pabloSnap} {
+		if snap.Progreso == nil || *snap.Progreso != (ProgresoSnapshot{Emitidos: 1, Total: 3}) {
+			t.Fatalf("progreso agregado de %s incorrecto: %+v", nombre, snap.Progreso)
+		}
 	}
 
 	// Al vencer el plazo exacto ya no se puede votar y el restante queda a cero.
@@ -342,6 +359,9 @@ func TestProyeccionTurnoPausaVotoPropioYTardia(t *testing.T) {
 	}
 	if tardioSnap.Tu.PuedeVotar || tardioSnap.Tu.Voto != nil || !tardioSnap.Tu.PuedeAportar {
 		t.Fatalf("tu de alta tardía incorrecto: %+v", tardioSnap.Tu)
+	}
+	if tardioSnap.Progreso == nil || *tardioSnap.Progreso != (ProgresoSnapshot{Emitidos: 1, Total: 3}) {
+		t.Fatalf("el alta tardía no debe alterar el total de votantes congelados: %+v", tardioSnap.Progreso)
 	}
 	for _, candidato := range tardioSnap.Ronda.Candidatos {
 		if candidato.Nombre == "Tardío" {
@@ -387,6 +407,12 @@ func TestProyeccionTurnoPausaVotoPropioYTardia(t *testing.T) {
 	}
 	if pausaMaria.Tu.Voto == nil || pausaMaria.Tu.Voto.CandidatoID != pabloID {
 		t.Fatalf("María debe conservar su voto en pausa: %+v", pausaMaria.Tu.Voto)
+	}
+	if pausaHost.Progreso == nil || *pausaHost.Progreso != (ProgresoSnapshot{Emitidos: 1, Total: 3}) ||
+		pausaMaria.Progreso == nil || *pausaMaria.Progreso != *pausaHost.Progreso ||
+		pausaObservador.Progreso == nil || *pausaObservador.Progreso != *pausaHost.Progreso {
+		t.Fatalf("progreso congelado en pausa incorrecto: host=%+v maria=%+v obs=%+v",
+			pausaHost.Progreso, pausaMaria.Progreso, pausaObservador.Progreso)
 	}
 	if pausaObservador.Tu.Jugador != nil || pausaObservador.Tu.Voto != nil ||
 		pausaObservador.Tu.Controles != nil || pausaObservador.Tu.PuedeAportar ||

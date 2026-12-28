@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "cambio",
-  "descripcion": "Cambio del voto ya emitido por Laura en la misma ronda: cambiar_voto sustituye su voto anterior por Pablo. Solo Laura recibe la confirmación y su snapshot con el nuevo tu.voto; no se duplican votos ni puntos y nadie más recibe su elección.",
+  "descripcion": "Cambio del voto ya emitido por Laura en la misma ronda: cambiar_voto sustituye su voto anterior por Pablo. Solo Laura recibe la confirmación y su snapshot con el nuevo tu.voto; el progreso agregado sigue en 1 de 5 (un cambio no duplica votos) y nadie más recibe su elección. No se duplican puntos.",
   "entrada": {
     "transporte": "ws",
     "ruta": "/api/salas/K7M2QX/ws",
@@ -40,6 +40,10 @@
           "tipo": "temporizado",
           "vence_en": "2026-11-18T18:00:30.000Z",
           "restante_ms": 26000
+        },
+        "progreso": {
+          "emitidos": 1,
+          "total": 5
         },
         "pausa": {
           "activa": false,

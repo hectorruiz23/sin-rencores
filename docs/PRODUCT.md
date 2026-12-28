@@ -14,7 +14,7 @@ Las reglas detalladas están en [GAME_RULES.md](GAME_RULES.md) y los ejemplos co
 
 - Creación de sala **solo desde móvil**. El anfitrión elige una de dos modalidades: **anfitrión jugador** (compite, vota y puede ser candidato) o **anfitrión director** (dirige sin votar ni aparecer en la clasificación).
 - Invitaciones por **QR, URL pública y PIN**. Los invitados entran como jugadores con identidad temporal (nombre y avatar) dentro de la sala; no hay cuentas ni perfiles persistentes.
-- **Televisión opcional observadora por PIN**: vista pública de solo lectura, sin identidad de jugador, sin voto, sin aportaciones y sin controles, pensada para leerse a distancia.
+- **Televisión opcional observadora por PIN**: vista pública de solo lectura, sin identidad de jugador, sin voto, sin aportaciones y sin controles, pensada para leerse a distancia; muestra la pregunta completa, el plazo y el progreso agregado de votación sin desglose por persona.
 - Capacidad inicial de **3 a 20 jugadores** por sala. Los observadores no ocupan plaza de jugador y el anfitrión director no cuenta como jugador; el anfitrión jugador sí cuenta.
 - Preguntas procedentes de tres orígenes: **catálogo base**, **aportes del anfitrión** y **aportes de invitados**. La sala puede usar el catálogo embebido, una lista propia escrita por el anfitrión (una pregunta por línea) o una mezcla de ambas; el orden propio se conserva y el catálogo se baraja una sola vez con aleatoriedad inyectable. Todos los aportes son anónimos y el autor no se revela a ningún cliente ni a los logs, tampoco al anfitrión.
 - **Cola colaborativa FIFO prioritaria**: los aportes del anfitrión y de los invitados tienen prioridad sobre el catálogo pendiente, respetando el orden de llegada dentro de cada carril, también durante la pausa. Ninguna pregunta consumida vuelve automáticamente a la cola y una aportación nunca sustituye la pregunta activa.
@@ -23,7 +23,7 @@ Las reglas detalladas están en [GAME_RULES.md](GAME_RULES.md) y los ejemplos co
 - Cierre automático por plazo en rondas temporizadas; cierre manual por el anfitrión en rondas ilimitadas; opción de saltar una pregunta sin repartir puntos; avance manual tras el podio y descarte de la ronda abierta al finalizar la partida.
 - Podio por ronda limitado al **top 3** con pregunta, nombres, avatares y porcentajes. **Ranking solo al final**, por aciertos acumulados y visible para todos los roles.
 - Salas efímeras en memoria, con expiración por inactividad (valor inicial revisable de 30 minutos). La reconexión usa una credencial privada por dispositivo, nunca el PIN ni el enlace público.
-- **Privacidad**: el servidor decide plazos, permisos, votos y puntuaciones. Nunca se envían votos individuales, autores de preguntas ni secretos de reconexión ajenos a un cliente o a los logs; el anfitrión tampoco puede verlos.
+- **Privacidad**: el servidor decide plazos, permisos, votos y puntuaciones. Nunca se envían votos individuales, autores de preguntas ni secretos de reconexión ajenos a un cliente o a los logs; el anfitrión tampoco puede verlos. Durante la ronda solo se comparte el progreso agregado de participación (cuántos votantes congelados ya votaron), sin desglose por persona ni por candidato.
 
 ### Fuera de alcance
 
@@ -61,7 +61,7 @@ La sala vive únicamente en memoria y expira tras 30 minutos de inactividad (val
 - Un voto es privado: solo el dispositivo que lo emite conoce su elección y su confirmación. El anfitrión, la televisión y los demás jugadores nunca reciben votos individuales.
 - Quien propone una pregunta permanece anónimo para todos los clientes, incluido el anfitrión, y para los logs.
 - Las preguntas pendientes y la siguiente pregunta no se exponen en las instantáneas ni en los mensajes antes de activarse.
-- No se expone la distribución completa de votos ni marcadores o rankings anticipados. El podio público muestra solo pregunta, nombres, avatares y porcentajes del top 3; la clasificación completa aparece solo al finalizar.
+- No se expone la distribución completa de votos, el desglose por persona ni recuentos por candidato ni marcadores o rankings anticipados. Solo se comparte el progreso agregado de participación durante la ronda. El podio público muestra solo pregunta, nombres, avatares y porcentajes del top 3; la clasificación completa aparece solo al finalizar.
 - Las credenciales de reconexión son privadas de cada sesión, nunca viajan en URL, QR, historial ni logs, y el anfitrión tampoco puede leer las ajenas.
 
 El detalle normativo está en [GAME_RULES.md](GAME_RULES.md).

@@ -13,6 +13,7 @@ type Snapshot struct {
 	Fase          Fase                    `json:"fase"`
 	Sala          SalaSnapshot            `json:"sala"`
 	Plazo         *PlazoSnapshot          `json:"plazo"`
+	Progreso      *ProgresoSnapshot       `json:"progreso"`
 	Pausa         PausaSnapshot           `json:"pausa"`
 	Lobby         *LobbySnapshot          `json:"lobby"`
 	Ronda         *RondaSnapshot          `json:"ronda"`
@@ -34,6 +35,13 @@ type PlazoSnapshot struct {
 	Tipo       string  `json:"tipo"`
 	VenceEn    *string `json:"vence_en"`
 	RestanteMS *int    `json:"restante_ms"`
+}
+
+// ProgresoSnapshot resume cuántos votantes congelados de la ronda ya han
+// emitido su voto. Es un agregado sin atribución: no dice quién ni a quién.
+type ProgresoSnapshot struct {
+	Emitidos int `json:"emitidos"`
+	Total    int `json:"total"`
 }
 
 // PausaSnapshot indica si la sala está en pausa y desde cuándo.
@@ -153,6 +161,7 @@ func Proyectar(e Estado, sesionID string, ahora time.Time) (Snapshot, bool) {
 	case FaseTurnoAbierto, FasePausa:
 		snap.Ronda = proyectarRonda(e)
 		snap.Plazo = proyectarPlazo(e, ahora)
+		snap.Progreso = proyectarProgreso(e)
 	case FaseResultado:
 		snap.Resultado = proyectarResultado(e)
 	case FaseFinalizado:
@@ -236,6 +245,16 @@ func proyectarPlazo(e Estado, ahora time.Time) *PlazoSnapshot {
 		plazo.RestanteMS = &restante
 	}
 	return plazo
+}
+
+func proyectarProgreso(e Estado) *ProgresoSnapshot {
+	if e.Ronda == nil {
+		return nil
+	}
+	return &ProgresoSnapshot{
+		Emitidos: len(e.Ronda.votos),
+		Total:    len(e.Ronda.Votantes),
+	}
 }
 
 func proyectarResultado(e Estado) *ResultadoSnapshot {
