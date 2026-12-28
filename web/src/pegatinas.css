@@ -461,6 +461,31 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
   .avatar[data-reaccion='carino'] .avatar__corazon--3 { animation-delay: .24s; }
 }
 
+/* En el podio la reacción espera a que aparezca la entrada ganadora. El
+   consenso alto (porcentaje >= 75) acentúa un poco el gesto sin añadir texto,
+   cifras ni elementos contables. */
+@media (prefers-reduced-motion: no-preference) {
+  .podio[data-revelar] .avatar[data-reaccion] img.avatar__imagen,
+  .podio[data-revelar] .avatar[data-reaccion] .avatar__aspecto,
+  .podio[data-revelar] .avatar[data-reaccion] .avatar__palo,
+  .podio[data-revelar] .avatar[data-reaccion] .avatar__impacto,
+  .podio[data-revelar] .avatar[data-reaccion] .avatar__corazon {
+    animation-delay: 1.84s;
+  }
+  .podio[data-revelar] .avatar[data-reaccion='carino'] .avatar__corazon--2 {
+    animation-delay: calc(1.84s + .12s);
+  }
+  .podio[data-revelar] .avatar[data-reaccion='carino'] .avatar__corazon--3 {
+    animation-delay: calc(1.84s + .24s);
+  }
+  .podio[data-revelar] .podio__entrada[data-consenso='alto'] .avatar__reaccion {
+    scale: 1.12;
+  }
+  .podio[data-revelar] .podio__entrada[data-consenso='alto'] .avatar__impacto {
+    width: 68%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .avatar__palo,
   .avatar__impacto,

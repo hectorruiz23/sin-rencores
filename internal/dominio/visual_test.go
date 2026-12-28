@@ -84,8 +84,18 @@ func TestAspectoPublicoDerivaDelEgoYLaReaccionSoloExisteAlRevelar(t *testing.T) 
 		t.Fatalf("podio de pulla inesperado: %+v", got)
 	}
 
-	// Ronda 2 (cariño): el líder recupera el aspecto feliz, sin pasar de 100.
+	// Ronda 2 (cariño): el aspecto resultante de la ronda anterior se conserva
+	// en los candidatos de la siguiente antes de resolver el nuevo efecto.
 	e = siguiente()
+	snapRonda2, _ := Proyectar(e, hostSesion, reloj.Ahora())
+	if snapRonda2.Ronda == nil {
+		t.Fatalf("la ronda 2 no tiene candidatos: %+v", snapRonda2)
+	}
+	for _, candidato := range snapRonda2.Ronda.Candidatos {
+		if candidato.ID == hostID && candidato.Aspecto != AspectoTirita {
+			t.Errorf("aspecto de %s en la ronda siguiente = %q, esperaba tirita", candidato.Nombre, candidato.Aspecto)
+		}
+	}
 	ronda2 := e.Ronda.ID
 	e = votarTodosEgo(t, e, reloj, hostID)
 	if e.Resultado.reaccion != ReaccionCuracion || e.Jugadores[0].ego != EgoMaximo {
@@ -99,8 +109,18 @@ func TestAspectoPublicoDerivaDelEgoYLaReaccionSoloExisteAlRevelar(t *testing.T) 
 		t.Fatalf("podio de cariño inesperado: %+v", got)
 	}
 
-	// Ronda 3 (neutra): sin reacción y sin cambio de aspecto.
+	// Ronda 3 (neutra): sin reacción y sin cambio de aspecto; el líder ya
+	// recuperado conserva el aspecto feliz en la nueva ronda.
 	e = siguiente()
+	snapRonda3, _ := Proyectar(e, hostSesion, reloj.Ahora())
+	if snapRonda3.Ronda == nil {
+		t.Fatalf("la ronda 3 no tiene candidatos: %+v", snapRonda3)
+	}
+	for _, candidato := range snapRonda3.Ronda.Candidatos {
+		if candidato.ID == hostID && candidato.Aspecto != AspectoFeliz {
+			t.Errorf("aspecto de %s en la ronda 3 = %q, esperaba feliz", candidato.Nombre, candidato.Aspecto)
+		}
+	}
 	ronda3 := e.Ronda.ID
 	e = votarTodosEgo(t, e, reloj, hostID)
 	if e.Resultado.reaccion != ReaccionNinguna || e.Resultado.efecto != 0 || e.Jugadores[0].ego != EgoMaximo {
@@ -324,6 +344,36 @@ func TestProyeccionVisualPorRolPrivacidadYReconexion(t *testing.T) {
 		}
 	}
 	comprobarSinDatosPrivadosVisuales(t, snapFin, true)
+}
+
+func TestCarinoMuestraReaccionAfectuosaAunqueElEgoYaEsteAlMaximo(t *testing.T) {
+	e, reloj := crearPartidaEgo(t, nil, []PreguntaConTono{
+		{Texto: "¿Cariño en el tope?", Tono: TonoCarino},
+	}, 3)
+	host := e.Jugadores[0]
+	if host.ego != EgoMaximo {
+		t.Fatalf("ego inicial = %d, esperaba %d", host.ego, EgoMaximo)
+	}
+	rondaID := e.Ronda.ID
+	e = votarTodosEgo(t, e, reloj, host.ID)
+	if e.Resultado == nil || e.Resultado.rondaID != rondaID {
+		t.Fatalf("cierre inesperado: %+v", e.Resultado)
+	}
+	if e.Jugadores[0].ego != EgoMaximo {
+		t.Errorf("el cariño superó el tope: ego = %d", e.Jugadores[0].ego)
+	}
+	if e.Resultado.reaccion != ReaccionCuracion {
+		t.Errorf("reaccion = %q, esperaba %q", e.Resultado.reaccion, ReaccionCuracion)
+	}
+	snap, _ := Proyectar(e, host.SesionID, reloj.Ahora())
+	if snap.Resultado == nil || len(snap.Resultado.Podio) != 1 {
+		t.Fatalf("podio inesperado: %+v", snap.Resultado)
+	}
+	entrada := snap.Resultado.Podio[0]
+	if entrada.Aspecto != AspectoFeliz || entrada.Reaccion != ReaccionCuracion {
+		t.Fatalf("podio de cariño en el tope inesperado: %+v", entrada)
+	}
+	comprobarSinDatosPrivadosVisuales(t, snap, false)
 }
 
 func comprobarSinDatosPrivadosVisuales(t *testing.T, snap Snapshot, finalizado bool) {

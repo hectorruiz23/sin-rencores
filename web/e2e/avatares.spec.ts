@@ -368,3 +368,170 @@ test('las reacciones animan y con movimiento reducido queda la viñeta estática
     )
   }
 })
+
+
+test('el podio sincroniza la reacción con la aparición del ganador y acentúa el consenso sin añadir textos', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+  await page.evaluate(() => {
+    const base = document.querySelector('.pandilla .avatar') as HTMLElement
+    const crearAvatar = (
+      id: string,
+      aspecto: string,
+      reaccion: 'golpe' | 'carino',
+    ): HTMLElement => {
+      const avatar = base.cloneNode(true) as HTMLElement
+      avatar.removeAttribute('data-reaccion')
+      avatar.dataset.avatar = id
+      avatar.dataset.aspecto = aspecto
+      avatar.dataset.reaccion = reaccion
+      avatar.style.width = '64px'
+      avatar.style.height = '64px'
+      if (aspecto !== 'feliz') {
+        const capa = document.createElement('span')
+        capa.className = `avatar__aspecto avatar__aspecto--${aspecto}`
+        capa.dataset.forma = aspecto
+        capa.innerHTML =
+          '<svg class="avatar__dibujo" viewBox="-2 -2 124 112"><rect x="66" y="76" width="32" height="13" /></svg>'
+        avatar.appendChild(capa)
+      }
+      const reaccionCapa = document.createElement('span')
+      reaccionCapa.className = `avatar__reaccion avatar__reaccion--${reaccion}`
+      if (reaccion === 'golpe') {
+        reaccionCapa.innerHTML =
+          '<span class="avatar__palo"></span><span class="avatar__impacto"><svg class="avatar__dibujo" viewBox="0 0 64 64"><polygon points="32 2 62 32 32 62 2 32" /></svg></span>'
+      } else {
+        reaccionCapa.innerHTML = [1, 2, 3]
+          .map(
+            (indice) =>
+              `<span class="avatar__corazon avatar__corazon--${indice}"><svg class="avatar__dibujo" viewBox="0 0 64 64"><path d="M32 56C8 40 4 24 14 15C22 8 30 13 32 20C34 13 42 8 50 15C60 24 56 40 32 56Z" /></svg></span>`,
+          )
+          .join('')
+      }
+      avatar.appendChild(reaccionCapa)
+      const vineta = document.createElement('span')
+      vineta.className = `avatar__vineta avatar__vineta--${reaccion}`
+      vineta.dataset.vineta = reaccion
+      vineta.innerHTML =
+        reaccion === 'golpe'
+          ? '<svg class="avatar__dibujo" viewBox="0 0 64 64"><polygon points="32 2 62 32 32 62 2 32" /></svg>'
+          : '<svg class="avatar__dibujo" viewBox="0 0 64 64"><path d="M32 56C8 40 4 24 14 15C22 8 30 13 32 20C34 13 42 8 50 15C60 24 56 40 32 56Z" /></svg>'
+      avatar.appendChild(vineta)
+      return avatar
+    }
+
+    const podio = document.createElement('section')
+    podio.id = 'podio-reaccion-prueba'
+    podio.className = 'podio'
+    podio.dataset.revelar = 'true'
+    podio.style.cssText =
+      'position:fixed;left:16px;top:16px;width:300px;z-index:9999;background:#fff9ec;padding:12px;'
+    const lista = document.createElement('ul')
+    lista.className = 'podio__lista'
+    const filaGolpe = document.createElement('li')
+    filaGolpe.className = 'podio__entrada'
+    filaGolpe.dataset.nivel = '0'
+    filaGolpe.dataset.consenso = 'alto'
+    filaGolpe.appendChild(crearAvatar('gato', 'tirita', 'golpe'))
+    const filaCarino = document.createElement('li')
+    filaCarino.className = 'podio__entrada'
+    filaCarino.dataset.nivel = '0'
+    filaCarino.appendChild(crearAvatar('rana', 'vendas', 'carino'))
+    lista.append(filaGolpe, filaCarino)
+    podio.appendChild(lista)
+    document.body.appendChild(podio)
+  })
+
+  const datos = await page.evaluate(() => {
+    const nodo = (selector: string) => document.querySelector(selector)
+    const estilo = (selector: string) => {
+      const elemento = nodo(selector)
+      if (!elemento) return null
+      const calculado = getComputedStyle(elemento)
+      return {
+        animationName: calculado.animationName,
+        animationDelay: calculado.animationDelay,
+        display: calculado.display,
+        scale: calculado.scale,
+      }
+    }
+    return {
+      entrada: estilo('#podio-reaccion-prueba .podio__entrada'),
+      golpePalo: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__palo'),
+      golpeImpacto: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__impacto'),
+      golpeImagen: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__imagen'),
+      golpeAspecto: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__aspecto'),
+      golpeReaccion: estilo('#podio-reaccion-prueba [data-reaccion="golpe"] .avatar__reaccion'),
+      carinoImagen: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__imagen'),
+      carinoAspecto: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__aspecto'),
+      carinoReaccion: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__reaccion'),
+      carinoCorazon1: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__corazon--1'),
+      carinoCorazon2: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__corazon--2'),
+      carinoCorazon3: estilo('#podio-reaccion-prueba [data-reaccion="carino"] .avatar__corazon--3'),
+      texto: nodo('#podio-reaccion-prueba')?.textContent ?? '',
+    }
+  })
+
+  expect(datos.entrada?.animationName).toBe('entrada')
+  expect(datos.entrada?.animationDelay).toBe('1.52s')
+  expect(datos.golpePalo?.animationName).toBe('avatar-palo')
+  expect(datos.golpeImpacto?.animationName).toBe('avatar-impacto')
+  expect(datos.golpeImagen?.animationName).toBe('avatar-aplastar')
+  expect(datos.golpeAspecto?.animationName).toBe('avatar-aplastar')
+  expect(datos.golpePalo?.animationDelay).toBe('1.84s')
+  expect(datos.golpeImpacto?.animationDelay).toBe('1.84s')
+  expect(datos.golpeImagen?.animationDelay).toBe('1.84s')
+  expect(datos.golpeAspecto?.animationDelay).toBe('1.84s')
+  expect(datos.golpeReaccion?.scale).toBe('1.12')
+  expect(parseFloat(datos.golpePalo?.animationDelay ?? '0')).toBeGreaterThanOrEqual(
+    parseFloat(datos.entrada?.animationDelay ?? '0'),
+  )
+
+  expect(datos.carinoImagen?.animationName).toBe('avatar-mimos')
+  expect(datos.carinoAspecto?.animationName).toBe('avatar-retirada')
+  expect(datos.carinoCorazon1?.animationName).toBe('avatar-corazon')
+  expect(datos.carinoImagen?.animationDelay).toBe('1.84s')
+  expect(datos.carinoAspecto?.animationDelay).toBe('1.84s')
+  expect(datos.carinoCorazon1?.animationDelay).toBe('1.84s')
+  expect(datos.carinoCorazon2?.animationDelay).toBe('1.96s')
+  expect(datos.carinoCorazon3?.animationDelay).toBe('2.08s')
+  expect(datos.carinoReaccion?.scale).toBe('none')
+  expect(datos.texto).toBe('')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const reducido = await page.evaluate(() => {
+    const podio = document.querySelector('#podio-reaccion-prueba')
+    if (!podio) return null
+    const golpe = podio.querySelector('[data-reaccion="golpe"]') as HTMLElement
+    const carino = podio.querySelector('[data-reaccion="carino"]') as HTMLElement
+    const estilo = (nodo: Element | null) => {
+      if (!nodo) return null
+      const calculado = getComputedStyle(nodo)
+      return {
+        animationName: calculado.animationName,
+        display: calculado.display,
+      }
+    }
+    return {
+      animaciones: podio.getAnimations({ subtree: true }).length,
+      golpePalo: estilo(golpe.querySelector('.avatar__palo')),
+      golpeImpacto: estilo(golpe.querySelector('.avatar__impacto')),
+      golpeVineta: estilo(golpe.querySelector('.avatar__vineta')),
+      carinoCorazon: estilo(carino.querySelector('.avatar__corazon')),
+      carinoAspecto: estilo(carino.querySelector('.avatar__aspecto')),
+      carinoVineta: estilo(carino.querySelector('.avatar__vineta')),
+    }
+  })
+  expect(reducido?.animaciones).toBe(0)
+  expect(reducido?.golpePalo?.display).toBe('none')
+  expect(reducido?.golpeImpacto?.display).toBe('none')
+  expect(reducido?.carinoCorazon?.display).toBe('none')
+  expect(reducido?.carinoAspecto?.display).toBe('none')
+  expect(reducido?.golpeVineta?.display).not.toBe('none')
+  expect(reducido?.carinoVineta?.display).not.toBe('none')
+  expect(reducido?.golpePalo?.animationName).toBe('none')
+  expect(reducido?.golpeVineta?.animationName).toBe('none')
+})
