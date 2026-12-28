@@ -361,7 +361,7 @@ describe('papeleta móvil, progreso agregado y TV', () => {
       },
       {
         rol: 'anfitrion_jugador',
-        jugador: { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro' },
+        jugador: { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro', aspecto: 'feliz' },
         voto: null,
         puede_votar: true,
         puede_aportar: true,
@@ -402,7 +402,7 @@ describe('papeleta móvil, progreso agregado y TV', () => {
       {},
       {
         rol: 'anfitrion_jugador',
-        jugador: { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro' },
+        jugador: { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro', aspecto: 'feliz' },
         voto: null,
         puede_votar: true,
         controles: { ...CONTROLES_APAGADOS, pausar: true, saltar: true, finalizar: true },
@@ -417,7 +417,7 @@ describe('papeleta móvil, progreso agregado y TV', () => {
       {},
       {
         rol: 'jugador',
-        jugador: { id: 'j-tarde', nombre: 'Tarde', avatar: 'buho' },
+        jugador: { id: 'j-tarde', nombre: 'Tarde', avatar: 'buho', aspecto: 'feliz' },
         voto: null,
         puede_votar: false,
         puede_aportar: true,
@@ -466,7 +466,7 @@ describe('papeleta móvil, progreso agregado y TV', () => {
 
   it('solo el dispositivo del votante ve su elección marcada', () => {
     const votante = turnoJugador()
-    const otro = turnoJugador({}, { jugador: { id: 'j-carlos', nombre: 'Carlos', avatar: 'gato' }, voto: null })
+    const otro = turnoJugador({}, { jugador: { id: 'j-carlos', nombre: 'Carlos', avatar: 'gato', aspecto: 'feliz' }, voto: null })
     const vista = render(<VistaSesion {...props(votante)} />)
     expect(
       screen
@@ -537,20 +537,23 @@ function resultadoDeFixture(id: string, rol: Rol): Snapshot {
   snapshot.ronda = null
   snapshot.clasificacion = null
   snapshot.resultado = {
+    ronda_id: 'r-1',
     pregunta: partida.pregunta,
     podio: partida.esperado.podio.map((entrada) => ({
       nombre: entrada.nombre,
       avatar: avatarPara(entrada.nombre),
       porcentaje: entrada.porcentaje,
+      aspecto: 'feliz',
+      reaccion: 'ninguna',
     })),
   }
   snapshot.tu = {
     rol,
     jugador:
       rol === 'anfitrion_jugador'
-        ? { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro' }
+        ? { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro', aspecto: 'feliz' }
         : rol === 'jugador'
-          ? { id: 'j-maria', nombre: 'María', avatar: 'lechuza' }
+          ? { id: 'j-maria', nombre: 'María', avatar: 'lechuza', aspecto: 'feliz' as const }
           : null,
     voto: null,
     puede_votar: false,
@@ -603,7 +606,7 @@ function hostTurno(
     },
     {
       rol: 'anfitrion_jugador',
-      jugador: { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro' },
+      jugador: { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro', aspecto: 'feliz' },
       puede_votar: true,
       puede_aportar: true,
       controles: { ...CONTROLES_APAGADOS, ...controles },
@@ -638,7 +641,7 @@ describe('controles de dirección del anfitrión', () => {
       {},
       {
         rol: 'jugador',
-        jugador: { id: 'j-carlos', nombre: 'Carlos', avatar: 'gato' },
+        jugador: { id: 'j-carlos', nombre: 'Carlos', avatar: 'gato', aspecto: 'feliz' },
         controles: null,
       },
     )
@@ -731,8 +734,17 @@ describe('controles de dirección del anfitrión', () => {
       {
         fase: 'resultado',
         resultado: {
+          ronda_id: 'r-1',
           pregunta: '¿Quién organiza el plan?',
-          podio: [{ nombre: 'Ana', avatar: 'gato', porcentaje: 50 }],
+          podio: [
+            {
+              nombre: 'Ana',
+              avatar: 'gato',
+              porcentaje: 50,
+              aspecto: 'feliz',
+              reaccion: 'ninguna',
+            },
+          ],
         },
         ronda: null,
         plazo: null,
@@ -1086,10 +1098,10 @@ describe('clasificación final y salida', () => {
 
   it('distingue un ganador único sin porcentajes, votos ni acciones de juego', () => {
     const clasificacion: ClasificacionEntrada[] = [
-      { posicion: 1, nombre: 'Héctor', avatar: 'zorro', aciertos: 3 },
-      { posicion: 2, nombre: 'María', avatar: 'lechuza', aciertos: 1 },
-      { posicion: 2, nombre: 'Pablo', avatar: 'oso', aciertos: 1 },
-      { posicion: 4, nombre: 'Carla', avatar: 'tortuga', aciertos: 0 },
+      { posicion: 1, nombre: 'Héctor', avatar: 'zorro', aspecto: 'feliz', aciertos: 3 },
+      { posicion: 2, nombre: 'María', avatar: 'lechuza', aspecto: 'feliz', aciertos: 1 },
+      { posicion: 2, nombre: 'Pablo', avatar: 'oso', aspecto: 'feliz', aciertos: 1 },
+      { posicion: 4, nombre: 'Carla', avatar: 'tortuga', aspecto: 'feliz', aciertos: 0 },
     ]
     render(
       <VistaSesion
@@ -1178,7 +1190,7 @@ function finalConRol(
     rol === 'anfitrion_jugador'
       ? SNAPSHOT_FINAL.tu.jugador
       : rol === 'jugador'
-        ? { id: 'j-maria', nombre: 'María', avatar: 'lechuza' }
+        ? { id: 'j-maria', nombre: 'María', avatar: 'lechuza', aspecto: 'feliz' as const }
         : null
   copia.tu = {
     rol,

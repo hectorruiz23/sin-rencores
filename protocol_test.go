@@ -114,6 +114,7 @@ type jugadorLobbyProtocolo struct {
 	ID        string `json:"id"`
 	Nombre    string `json:"nombre"`
 	Avatar    string `json:"avatar"`
+	Aspecto   string `json:"aspecto"`
 	Anfitrion bool   `json:"anfitrion"`
 }
 
@@ -125,12 +126,14 @@ type rondaProtocolo struct {
 }
 
 type candidatoProtocolo struct {
-	ID     string `json:"id"`
-	Nombre string `json:"nombre"`
-	Avatar string `json:"avatar"`
+	ID      string `json:"id"`
+	Nombre  string `json:"nombre"`
+	Avatar  string `json:"avatar"`
+	Aspecto string `json:"aspecto"`
 }
 
 type resultadoProtocolo struct {
+	RondaID  string           `json:"ronda_id"`
 	Pregunta string           `json:"pregunta"`
 	Podio    []podioProtocolo `json:"podio"`
 }
@@ -139,12 +142,15 @@ type podioProtocolo struct {
 	Nombre     string `json:"nombre"`
 	Avatar     string `json:"avatar"`
 	Porcentaje int    `json:"porcentaje"`
+	Aspecto    string `json:"aspecto"`
+	Reaccion   string `json:"reaccion"`
 }
 
 type clasificacionProtocolo struct {
 	Posicion int    `json:"posicion"`
 	Nombre   string `json:"nombre"`
 	Avatar   string `json:"avatar"`
+	Aspecto  string `json:"aspecto"`
 	Aciertos int    `json:"aciertos"`
 }
 
@@ -158,9 +164,10 @@ type tuProtocolo struct {
 }
 
 type jugadorProtocolo struct {
-	ID     string `json:"id"`
-	Nombre string `json:"nombre"`
-	Avatar string `json:"avatar"`
+	ID      string `json:"id"`
+	Nombre  string `json:"nombre"`
+	Avatar  string `json:"avatar"`
+	Aspecto string `json:"aspecto"`
 }
 
 type votoProtocolo struct {
@@ -411,7 +418,8 @@ func validarSnapshot(s *snapshotProtocolo) error {
 	esJugador := s.Tu.Rol == "jugador" || s.Tu.Rol == "anfitrion_jugador"
 	esAnfitrion := s.Tu.Rol == "anfitrion_jugador" || s.Tu.Rol == "anfitrion_director"
 	if esJugador {
-		if s.Tu.Jugador == nil || s.Tu.Jugador.ID == "" || strings.TrimSpace(s.Tu.Jugador.Nombre) == "" || !patronAvatar.MatchString(s.Tu.Jugador.Avatar) {
+		if s.Tu.Jugador == nil || s.Tu.Jugador.ID == "" || strings.TrimSpace(s.Tu.Jugador.Nombre) == "" ||
+			!patronAvatar.MatchString(s.Tu.Jugador.Avatar) || !aspectoValido(s.Tu.Jugador.Aspecto) {
 			return fmt.Errorf("tu.jugador invalido para rol %q", s.Tu.Rol)
 		}
 	} else if s.Tu.Jugador != nil {
@@ -511,7 +519,7 @@ func validarLobby(s *snapshotProtocolo) error {
 	nombres := make(map[string]bool, len(s.Lobby.Jugadores))
 	anfitriones := 0
 	for i, j := range s.Lobby.Jugadores {
-		if j.ID == "" || strings.TrimSpace(j.Nombre) == "" || !patronAvatar.MatchString(j.Avatar) {
+		if j.ID == "" || strings.TrimSpace(j.Nombre) == "" || !patronAvatar.MatchString(j.Avatar) || !aspectoValido(j.Aspecto) {
 			return fmt.Errorf("lobby.jugadores[%d] invalido", i)
 		}
 		clave := strings.ToLower(strings.Join(strings.Fields(j.Nombre), " "))
@@ -544,7 +552,7 @@ func validarRonda(r *rondaProtocolo) error {
 	}
 	vistos := make(map[string]bool, len(r.Candidatos))
 	for _, c := range r.Candidatos {
-		if c.ID == "" || strings.TrimSpace(c.Nombre) == "" || !patronAvatar.MatchString(c.Avatar) {
+		if c.ID == "" || strings.TrimSpace(c.Nombre) == "" || !patronAvatar.MatchString(c.Avatar) || !aspectoValido(c.Aspecto) {
 			return fmt.Errorf("candidato invalido en ronda %q: %+v", r.ID, c)
 		}
 		if vistos[c.ID] {
@@ -595,6 +603,9 @@ func validarPlazo(s *snapshotProtocolo, p *plazoProtocolo, enPausa bool, hora ti
 }
 
 func validarResultado(r *resultadoProtocolo) error {
+	if r.RondaID == "" {
+		return fmt.Errorf("resultado sin ronda_id")
+	}
 	if strings.TrimSpace(r.Pregunta) == "" {
 		return fmt.Errorf("resultado sin pregunta")
 	}
@@ -609,6 +620,9 @@ func validarResultado(r *resultadoProtocolo) error {
 		if entrada.Porcentaje < 0 || entrada.Porcentaje > 100 {
 			return fmt.Errorf("porcentaje invalido: %d", entrada.Porcentaje)
 		}
+		if !aspectoValido(entrada.Aspecto) || !reaccionValida(entrada.Reaccion) {
+			return fmt.Errorf("aspecto o reaccion invalidos en podio: %+v", entrada)
+		}
 		if nombres[entrada.Nombre] {
 			return fmt.Errorf("nombre duplicado en podio: %q", entrada.Nombre)
 		}
@@ -620,7 +634,7 @@ func validarResultado(r *resultadoProtocolo) error {
 func validarClasificacion(clasificacion []clasificacionProtocolo) error {
 	nombres := make(map[string]bool, len(clasificacion))
 	for i, entrada := range clasificacion {
-		if strings.TrimSpace(entrada.Nombre) == "" || !patronAvatar.MatchString(entrada.Avatar) {
+		if strings.TrimSpace(entrada.Nombre) == "" || !patronAvatar.MatchString(entrada.Avatar) || !aspectoValido(entrada.Aspecto) {
 			return fmt.Errorf("entrada de clasificacion invalida: %+v", entrada)
 		}
 		if entrada.Aciertos < 0 || entrada.Posicion < 1 {
@@ -679,6 +693,24 @@ func validarControles(s *snapshotProtocolo) error {
 		return fmt.Errorf("controles=%+v, esperaba %+v en fase %q", *s.Tu.Controles, esperado, s.Fase)
 	}
 	return nil
+}
+
+func aspectoValido(aspecto string) bool {
+	switch aspecto {
+	case "feliz", "tirita", "ojo_morado", "vendas", "alma":
+		return true
+	default:
+		return false
+	}
+}
+
+func reaccionValida(reaccion string) bool {
+	switch reaccion {
+	case "palazo", "curacion", "ninguna":
+		return true
+	default:
+		return false
+	}
 }
 
 func contieneCandidato(candidatos []candidatoProtocolo, id string) bool {
@@ -817,9 +849,18 @@ func validarArchivoProtocolo(t *testing.T, ruta, casoEsperado string) {
 	}
 
 	if casoEsperado != "alta" {
-		validarClavesProhibidas(t, bruto["salida"], "salida",
+		prohibidas := []string{
 			"votos", "total_votos", "abstenciones", "distribucion", "autor", "autores",
-			"credencial", "secretos", "token", "pendientes", "siguiente_pregunta")
+			"credencial", "secretos", "token", "pendientes", "siguiente_pregunta",
+			"ego", "dano", "daño", "delta", "deltas",
+		}
+		if casoEsperado != "resultado" {
+			prohibidas = append(prohibidas, "reaccion")
+			if bytes.Contains(bruto["salida"], []byte("palazo")) || bytes.Contains(bruto["salida"], []byte("curacion")) {
+				t.Errorf("%s: reacción anticipada fuera del podio", ruta)
+			}
+		}
+		validarClavesProhibidas(t, bruto["salida"], "salida", prohibidas...)
 		if bytes.Contains(bruto["salida"], []byte(`"sr_`)) {
 			t.Errorf("%s: la salida no debe contener credenciales", ruta)
 		}
@@ -903,7 +944,8 @@ func validarAlta(t *testing.T, archivo archivoProtocolo) {
 	if snap.Lobby == nil || len(snap.Lobby.Jugadores) < 3 {
 		t.Fatal("snapshot de alta sin lobby valido")
 	}
-	if snap.Tu.Jugador == nil || snap.Tu.Jugador.Nombre != cuerpo.Nombre || snap.Tu.Jugador.Avatar != cuerpo.Avatar {
+	if snap.Tu.Jugador == nil || snap.Tu.Jugador.Nombre != cuerpo.Nombre || snap.Tu.Jugador.Avatar != cuerpo.Avatar ||
+		snap.Tu.Jugador.Aspecto != "feliz" {
 		t.Fatalf("tu.jugador de alta no coincide con el cuerpo: %+v", snap.Tu.Jugador)
 	}
 	if !snap.Tu.PuedeAportar || snap.Tu.PuedeVotar || snap.Tu.Voto != nil || snap.Tu.Controles != nil {
@@ -1092,6 +1134,9 @@ func validarResultadoCaso(t *testing.T, archivo archivoProtocolo, salidaBruta js
 	if snap.Tu.Controles == nil || !snap.Tu.Controles.Siguiente || !snap.Tu.Controles.Finalizar {
 		t.Fatalf("controles de resultado inesperados: %+v", snap.Tu.Controles)
 	}
+	if snap.Resultado.RondaID != "r-1" {
+		t.Fatalf("ronda_id de resultado inesperado: %q", snap.Resultado.RondaID)
+	}
 	podio := snap.Resultado.Podio
 	if len(podio) != 3 ||
 		podio[0].Nombre != "María" || podio[0].Porcentaje != 60 ||
@@ -1099,10 +1144,16 @@ func validarResultadoCaso(t *testing.T, archivo archivoProtocolo, salidaBruta js
 		podio[2].Nombre != "Pablo" || podio[2].Porcentaje != 20 {
 		t.Fatalf("podio de resultado inesperado: %+v", podio)
 	}
+	for _, entrada := range podio {
+		if entrada.Aspecto != "feliz" || entrada.Reaccion != "ninguna" {
+			t.Fatalf("aspecto o reaccion inesperados en podio neutro: %+v", entrada)
+		}
+	}
 	validarClavesProhibidas(t, salidaBruta, "resultado",
 		"votos", "total_votos", "abstenciones", "distribucion", "autor", "autores",
 		"credencial", "secretos", "token", "puntos", "aciertos", "ranking", "marcador",
-		"pregunta_pendiente", "pendientes", "siguiente_pregunta")
+		"pregunta_pendiente", "pendientes", "siguiente_pregunta",
+		"ego", "dano", "daño", "delta", "deltas")
 }
 
 func validarFinal(t *testing.T, archivo archivoProtocolo, salidaBruta json.RawMessage) {
@@ -1134,11 +1185,11 @@ func validarFinal(t *testing.T, archivo archivoProtocolo, salidaBruta json.RawMe
 		t.Fatalf("controles finales inesperados: %+v", snap.Tu.Controles)
 	}
 	esperado := []clasificacionProtocolo{
-		{Posicion: 1, Nombre: "Héctor", Avatar: "zorro", Aciertos: 1},
-		{Posicion: 1, Nombre: "María", Avatar: "lechuza", Aciertos: 1},
-		{Posicion: 1, Nombre: "Laura", Avatar: "tortuga", Aciertos: 1},
-		{Posicion: 4, Nombre: "Pablo", Avatar: "oso", Aciertos: 0},
-		{Posicion: 4, Nombre: "Carlos", Avatar: "gato", Aciertos: 0},
+		{Posicion: 1, Nombre: "Héctor", Avatar: "zorro", Aspecto: "feliz", Aciertos: 1},
+		{Posicion: 1, Nombre: "María", Avatar: "lechuza", Aspecto: "feliz", Aciertos: 1},
+		{Posicion: 1, Nombre: "Laura", Avatar: "tortuga", Aspecto: "feliz", Aciertos: 1},
+		{Posicion: 4, Nombre: "Pablo", Avatar: "oso", Aspecto: "feliz", Aciertos: 0},
+		{Posicion: 4, Nombre: "Carlos", Avatar: "gato", Aspecto: "feliz", Aciertos: 0},
 	}
 	if len(snap.Clasificacion) != len(esperado) {
 		t.Fatalf("clasificacion con %d entradas, esperaba %d", len(snap.Clasificacion), len(esperado))

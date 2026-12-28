@@ -58,6 +58,53 @@ const (
 	TonoCarino Tono = "carino"
 )
 
+// Aspecto es el estado visual público del personaje derivado del ego interno.
+// Solo viaja esta etiqueta cerrada; el ego numérico nunca se proyecta.
+type Aspecto string
+
+const (
+	// AspectoFeliz corresponde a un ego alto (90–100).
+	AspectoFeliz Aspecto = "feliz"
+	// AspectoTirita corresponde a un ego levemente dañado (70–89).
+	AspectoTirita Aspecto = "tirita"
+	// AspectoOjoMorado corresponde a un ego medio (50–69).
+	AspectoOjoMorado Aspecto = "ojo_morado"
+	// AspectoVendas corresponde a un ego bajo (30–49).
+	AspectoVendas Aspecto = "vendas"
+	// AspectoAlma corresponde a un ego muy bajo (0–29).
+	AspectoAlma Aspecto = "alma"
+)
+
+// Reaccion es la reacción visible de la ronda al revelar el podio. El servidor
+// la decide a partir del tono interno y los votos válidos; solo se proyecta en
+// la fase resultado y nunca antes.
+type Reaccion string
+
+const (
+	// ReaccionNinguna cubre preguntas neutras y rondas sin votos válidos.
+	ReaccionNinguna Reaccion = "ninguna"
+	// ReaccionPalazo indica que los líderes reciben el golpe de una pulla.
+	ReaccionPalazo Reaccion = "palazo"
+	// ReaccionCuracion indica que los líderes reciben el cariño de la pregunta.
+	ReaccionCuracion Reaccion = "curacion"
+)
+
+// aspectoDesdeEgo traduce el ego interno a su único estado visual público.
+func aspectoDesdeEgo(ego int) Aspecto {
+	switch {
+	case ego >= 90:
+		return AspectoFeliz
+	case ego >= 70:
+		return AspectoTirita
+	case ego >= 50:
+		return AspectoOjoMorado
+	case ego >= 30:
+		return AspectoVendas
+	default:
+		return AspectoAlma
+	}
+}
+
 // PreguntaConTono declara una pregunta base con su tono interno opcional.
 // Solo debe usarse en pruebas y demos locales; el catálogo y los aportes no
 // llevan tono y se tratan como neutros.
@@ -389,10 +436,13 @@ type Resultado struct {
 	Pregunta string
 	Podio    []EntradaPodio
 	votos    map[string]string
-	// tono, efecto y afectados guardan la resolución interna del ego al
-	// cerrar la ronda. Ninguno de estos campos se serializa ni se proyecta.
+	// rondaID, tono, efecto, reaccion y afectados guardan la resolución
+	// interna del ego al cerrar la ronda. rondaID permite deduplicar la
+	// reacción; reaccion es la única etiqueta visible de esa resolución.
+	rondaID   string
 	tono      Tono
 	efecto    int
+	reaccion  Reaccion
 	afectados []string
 }
 
@@ -993,6 +1043,7 @@ func (n *Estado) cerrarRondaActual() string {
 	}
 	var lideres []string
 	efecto := 0
+	reaccion := ReaccionNinguna
 	afectados := []string(nil)
 	if totalVotos > 0 {
 		for _, candidatoID := range ronda.Candidatos {
@@ -1004,6 +1055,11 @@ func (n *Estado) cerrarRondaActual() string {
 			efecto = efectoEgoPorConsenso(maximo, totalVotos)
 			n.aplicarEgo(lideres, tono, efecto)
 			afectados = append([]string(nil), lideres...)
+			if tono == TonoPulla {
+				reaccion = ReaccionPalazo
+			} else {
+				reaccion = ReaccionCuracion
+			}
 		}
 	}
 
@@ -1011,8 +1067,10 @@ func (n *Estado) cerrarRondaActual() string {
 		Pregunta:  ronda.Pregunta,
 		Podio:     podio,
 		votos:     copiarVotos(ronda.votos),
+		rondaID:   ronda.ID,
 		tono:      tono,
 		efecto:    efecto,
+		reaccion:  reaccion,
 		afectados: afectados,
 	}
 	n.Ronda = nil

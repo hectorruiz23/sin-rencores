@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "alta",
-  "descripcion": "Alta de un jugador invitado en el lobby mediante POST /api/salas/{pin}/jugadores. La respuesta entrega la credencial privada de esa sesión únicamente a ese dispositivo y el snapshot inicial de su rol. El PIN y la URL pública no contienen la credencial.",
+  "descripcion": "Alta de un jugador invitado en el lobby mediante POST /api/salas/{pin}/jugadores. La respuesta entrega la credencial privada de esa sesión únicamente a ese dispositivo y el snapshot inicial de su rol, con el aspecto visual feliz de cada jugador. El PIN y la URL pública no contienen la credencial ni se exponen cifras de ego.",
   "entrada": {
     "transporte": "http",
     "metodo": "POST",
@@ -38,30 +38,35 @@
               "id": "j-hector",
               "nombre": "Héctor",
               "avatar": "zorro",
+              "aspecto": "feliz",
               "anfitrion": true
             },
             {
               "id": "j-maria",
               "nombre": "María",
               "avatar": "lechuza",
+              "aspecto": "feliz",
               "anfitrion": false
             },
             {
               "id": "j-pablo",
               "nombre": "Pablo",
               "avatar": "oso",
+              "aspecto": "feliz",
               "anfitrion": false
             },
             {
               "id": "j-laura",
               "nombre": "Laura",
               "avatar": "tortuga",
+              "aspecto": "feliz",
               "anfitrion": false
             },
             {
               "id": "j-carlos",
               "nombre": "Carlos",
               "avatar": "gato",
+              "aspecto": "feliz",
               "anfitrion": false
             }
           ]
@@ -74,7 +79,8 @@
           "jugador": {
             "id": "j-carlos",
             "nombre": "Carlos",
-            "avatar": "gato"
+            "avatar": "gato",
+            "aspecto": "feliz"
           },
           "voto": null,
           "puede_votar": false,

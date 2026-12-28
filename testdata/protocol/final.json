@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "final",
-  "descripcion": "El anfitrión jugador finaliza desde el resultado ya revelado de la sala ilimitada anterior. Se conserva la puntuación de la ronda cerrada y el snapshot terminal muestra la clasificación por aciertos (los tres jugadores con 1 acierto comparten la posición 1 y los dos con 0 comparten la 4, en orden de entrada). Todos los controles quedan desactivados, progreso es null y no se expone ningún secreto, voto individual ni pregunta pendiente.",
+  "descripcion": "El anfitrión jugador finaliza desde el resultado ya revelado de la sala ilimitada anterior. Se conserva la puntuación de la ronda cerrada y el snapshot terminal muestra la clasificación por aciertos con el aspecto visual de cada jugador (los tres jugadores con 1 acierto comparten la posición 1 y los dos con 0 comparten la 4, en orden de entrada). Todos los controles quedan desactivados, no se expone reaccion, progreso es null y no hay secretos, voto individual ni pregunta pendiente.",
   "entrada": {
     "transporte": "ws",
     "ruta": "/api/salas/K7M2QX/ws",
@@ -48,30 +48,35 @@
             "posicion": 1,
             "nombre": "Héctor",
             "avatar": "zorro",
+            "aspecto": "feliz",
             "aciertos": 1
           },
           {
             "posicion": 1,
             "nombre": "María",
             "avatar": "lechuza",
+            "aspecto": "feliz",
             "aciertos": 1
           },
           {
             "posicion": 1,
             "nombre": "Laura",
             "avatar": "tortuga",
+            "aspecto": "feliz",
             "aciertos": 1
           },
           {
             "posicion": 4,
             "nombre": "Pablo",
             "avatar": "oso",
+            "aspecto": "feliz",
             "aciertos": 0
           },
           {
             "posicion": 4,
             "nombre": "Carlos",
             "avatar": "gato",
+            "aspecto": "feliz",
             "aciertos": 0
           }
         ],
@@ -80,7 +85,8 @@
           "jugador": {
             "id": "j-hector",
             "nombre": "Héctor",
-            "avatar": "zorro"
+            "avatar": "zorro",
+            "aspecto": "feliz"
           },
           "voto": null,
           "puede_votar": false,

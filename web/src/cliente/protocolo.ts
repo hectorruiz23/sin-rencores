@@ -20,7 +20,9 @@ export type Controles = {
   siguiente: boolean
   finalizar: boolean
 }
-export type Jugador = { id: string; nombre: string; avatar: string }
+export type Aspecto = 'feliz' | 'tirita' | 'ojo_morado' | 'vendas' | 'alma'
+export type Reaccion = 'palazo' | 'curacion' | 'ninguna'
+export type Jugador = { id: string; nombre: string; avatar: string; aspecto: Aspecto }
 export type Voto = { ronda_id: string; candidato_id: string }
 export type Tu = {
   rol: Rol
@@ -46,12 +48,19 @@ export type Pausa = { activa: boolean; desde: string | null }
 export type JugadorLobby = Jugador & { anfitrion: boolean }
 export type Lobby = { jugadores: JugadorLobby[] }
 export type Ronda = { id: string; numero: number; pregunta: string; candidatos: Jugador[] }
-export type PodioEntrada = { nombre: string; avatar: string; porcentaje: number }
-export type Resultado = { pregunta: string; podio: PodioEntrada[] }
+export type PodioEntrada = {
+  nombre: string
+  avatar: string
+  porcentaje: number
+  aspecto: Aspecto
+  reaccion: Reaccion
+}
+export type Resultado = { ronda_id: string; pregunta: string; podio: PodioEntrada[] }
 export type ClasificacionEntrada = {
   posicion: number
   nombre: string
   avatar: string
+  aspecto: Aspecto
   aciertos: number
 }
 export type Snapshot = {
@@ -144,6 +153,8 @@ export type CuerpoErrorHTTP = {
 }
 
 export const ROLES: Rol[] = ['anfitrion_jugador', 'anfitrion_director', 'jugador', 'observador']
+export const ASPECTOS: Aspecto[] = ['feliz', 'tirita', 'ojo_morado', 'vendas', 'alma']
+export const REACCIONES: Reaccion[] = ['palazo', 'curacion', 'ninguna']
 export const FASES: Fase[] = [
   'lobby',
   'turno_abierto',
@@ -252,12 +263,29 @@ function leerLista<T>(
   return valor.map((elemento, indice) => lector(elemento, `${donde}[${indice}]`))
 }
 
+function leerAspecto(valor: unknown, donde: string): Aspecto {
+  const aspecto = cadena(valor, donde)
+  if (!ASPECTOS.includes(aspecto as Aspecto)) {
+    throw new Error(`${donde}: aspecto inválido`)
+  }
+  return aspecto as Aspecto
+}
+
+function leerReaccion(valor: unknown, donde: string): Reaccion {
+  const reaccion = cadena(valor, donde)
+  if (!REACCIONES.includes(reaccion as Reaccion)) {
+    throw new Error(`${donde}: reacción inválida`)
+  }
+  return reaccion as Reaccion
+}
+
 function leerJugador(valor: unknown, donde: string): Jugador {
-  return leerObjeto(valor, donde, ['id', 'nombre', 'avatar'], (obj, d) => {
+  return leerObjeto(valor, donde, ['id', 'nombre', 'avatar', 'aspecto'], (obj, d) => {
     const jugador = {
       id: cadena(obj.id, `${d}.id`),
       nombre: cadena(obj.nombre, `${d}.nombre`),
       avatar: cadena(obj.avatar, `${d}.avatar`),
+      aspecto: leerAspecto(obj.aspecto, `${d}.aspecto`),
     }
     if (jugador.id === '' || jugador.nombre.trim() === '') {
       throw new Error(`${donde}: jugador incompleto`)
@@ -328,9 +356,14 @@ function leerPausa(valor: unknown, donde: string): Pausa {
 function leerLobby(valor: unknown, donde: string): Lobby {
   return leerObjeto(valor, donde, ['jugadores'], (obj, d) => ({
     jugadores: leerLista(obj.jugadores, `${d}.jugadores`, (entrada, de) =>
-      leerObjeto(entrada, de, ['id', 'nombre', 'avatar', 'anfitrion'], (jugador, dj) => ({
+      leerObjeto(entrada, de, ['id', 'nombre', 'avatar', 'aspecto', 'anfitrion'], (jugador, dj) => ({
         ...leerJugador(
-          { id: jugador.id, nombre: jugador.nombre, avatar: jugador.avatar },
+          {
+            id: jugador.id,
+            nombre: jugador.nombre,
+            avatar: jugador.avatar,
+            aspecto: jugador.aspecto,
+          },
           dj,
         ),
         anfitrion: booleano(jugador.anfitrion, `${dj}.anfitrion`),
@@ -358,23 +391,38 @@ function leerRonda(valor: unknown, donde: string): Ronda {
 }
 
 function leerResultado(valor: unknown, donde: string): Resultado {
-  return leerObjeto(valor, donde, ['pregunta', 'podio'], (obj, d) => {
+  return leerObjeto(valor, donde, ['ronda_id', 'pregunta', 'podio'], (obj, d) => {
     const resultado = {
+      ronda_id: cadena(obj.ronda_id, `${d}.ronda_id`),
       pregunta: cadena(obj.pregunta, `${d}.pregunta`),
       podio: leerLista(obj.podio, `${d}.podio`, (entrada, de) =>
-        leerObjeto(entrada, de, ['nombre', 'avatar', 'porcentaje'], (item, di) => {
-          const nombre = cadena(item.nombre, `${di}.nombre`)
-          const avatar = cadena(item.avatar, `${di}.avatar`)
-          const porcentaje = entero(item.porcentaje, `${di}.porcentaje`)
-          if (nombre.trim() === '' || !AVATAR.test(avatar)) {
-            throw new Error(`${di}: entrada de podio inválida`)
-          }
-          if (porcentaje < 0 || porcentaje > 100) {
-            throw new Error(`${di}: porcentaje inválido`)
-          }
-          return { nombre, avatar, porcentaje }
-        }),
+        leerObjeto(
+          entrada,
+          de,
+          ['nombre', 'avatar', 'porcentaje', 'aspecto', 'reaccion'],
+          (item, di) => {
+            const nombre = cadena(item.nombre, `${di}.nombre`)
+            const avatar = cadena(item.avatar, `${di}.avatar`)
+            const porcentaje = entero(item.porcentaje, `${di}.porcentaje`)
+            if (nombre.trim() === '' || !AVATAR.test(avatar)) {
+              throw new Error(`${di}: entrada de podio inválida`)
+            }
+            if (porcentaje < 0 || porcentaje > 100) {
+              throw new Error(`${di}: porcentaje inválido`)
+            }
+            return {
+              nombre,
+              avatar,
+              porcentaje,
+              aspecto: leerAspecto(item.aspecto, `${di}.aspecto`),
+              reaccion: leerReaccion(item.reaccion, `${di}.reaccion`),
+            }
+          },
+        ),
       ),
+    }
+    if (resultado.ronda_id === '') {
+      throw new Error(`${d}: resultado sin ronda_id`)
     }
     if (resultado.pregunta.trim() === '' || resultado.podio.length > 3) {
       throw new Error(`${d}: resultado inválido`)
@@ -388,16 +436,27 @@ function leerResultado(valor: unknown, donde: string): Resultado {
 
 function leerClasificacion(valor: unknown, donde: string): ClasificacionEntrada[] {
   const clasificacion = leerLista(valor, donde, (entrada, de) =>
-    leerObjeto(entrada, de, ['posicion', 'nombre', 'avatar', 'aciertos'], (item, di) => {
-      const nombre = cadena(item.nombre, `${di}.nombre`)
-      const avatar = cadena(item.avatar, `${di}.avatar`)
-      const posicion = entero(item.posicion, `${di}.posicion`)
-      const aciertos = entero(item.aciertos, `${di}.aciertos`)
-      if (nombre.trim() === '' || !AVATAR.test(avatar) || posicion < 1 || aciertos < 0) {
-        throw new Error(`${di}: entrada de clasificación inválida`)
-      }
-      return { posicion, nombre, avatar, aciertos }
-    }),
+    leerObjeto(
+      entrada,
+      de,
+      ['posicion', 'nombre', 'avatar', 'aspecto', 'aciertos'],
+      (item, di) => {
+        const nombre = cadena(item.nombre, `${di}.nombre`)
+        const avatar = cadena(item.avatar, `${di}.avatar`)
+        const posicion = entero(item.posicion, `${di}.posicion`)
+        const aciertos = entero(item.aciertos, `${di}.aciertos`)
+        if (nombre.trim() === '' || !AVATAR.test(avatar) || posicion < 1 || aciertos < 0) {
+          throw new Error(`${di}: entrada de clasificación inválida`)
+        }
+        return {
+          posicion,
+          nombre,
+          avatar,
+          aspecto: leerAspecto(item.aspecto, `${di}.aspecto`),
+          aciertos,
+        }
+      },
+    ),
   )
   if (clasificacion.length === 0) {
     throw new Error(`${donde}: clasificación vacía`)
