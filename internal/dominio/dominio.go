@@ -30,7 +30,41 @@ const (
 	// creación de sala omite temporizador_s. En Configuracion, TemporizadorS nil
 	// representa la ronda ilimitada explícita.
 	TemporizadorPorDefectoS = 30
+
+	// EgoMinimo y EgoMaximo acotan el ego interno de cada jugador. El ego no
+	// se proyecta ni se muestra en ninguna superficie.
+	EgoMinimo = 0
+	EgoMaximo = 100
+
+	// Efectos internos del ego según el consenso de los votos válidos. Son una
+	// propuesta ajustable documentada en GAME_RULES.
+	EgoEfectoMinimo  = 10 // apoyo inferior al 50 % o un único voto
+	EgoEfectoMayoria = 15 // apoyo desde el 50 %
+	EgoEfectoAmplio  = 20 // apoyo desde el 75 %
+	EgoEfectoUnanime = 30 // unanimidad con dos votos o más
 )
+
+// Tono es el tono interno opcional de una pregunta. Las preguntas sin tono,
+// las aportadas por usuarios y las del catálogo se tratan como neutras. El
+// tono nunca se muestra ni se expone en snapshots o logs.
+type Tono string
+
+const (
+	// TonoNeutra no altera el ego.
+	TonoNeutra Tono = "neutra"
+	// TonoPulla daña el ego de los líderes de la ronda.
+	TonoPulla Tono = "pulla"
+	// TonoCarino cura el ego de los líderes de la ronda.
+	TonoCarino Tono = "carino"
+)
+
+// PreguntaConTono declara una pregunta base con su tono interno opcional.
+// Solo debe usarse en pruebas y demos locales; el catálogo y los aportes no
+// llevan tono y se tratan como neutros.
+type PreguntaConTono struct {
+	Texto string
+	Tono  Tono
+}
 
 //go:embed catalogo_preguntas.json
 var catalogoPreguntasJSON []byte
@@ -269,6 +303,11 @@ type Configuracion struct {
 	Preguntas []string
 	// PreguntasPropias es la lista propia en texto plano, una pregunta por línea.
 	PreguntasPropias string
+	// PreguntasConTono es una alternativa explícita a Preguntas y
+	// PreguntasPropias para declarar preguntas base con tono interno opcional.
+	// Está pensada para pruebas y demos locales; el transporte no la rellena y
+	// los aportes de usuarios siempre son neutros.
+	PreguntasConTono []PreguntaConTono
 	// Fuente elige catálogo, lista propia o mezcla. Vacío equivale a propias si
 	// hay lista propia y a cola vacía si no la hay.
 	Fuente FuentePreguntas
@@ -305,6 +344,10 @@ type Jugador struct {
 	Avatar    string
 	Conectado bool
 	Aciertos  int
+
+	// ego es el ego interno del jugador (0–100). Empieza al máximo, cambia
+	// solo al cerrar una ronda y nunca se serializa ni se proyecta.
+	ego int
 }
 
 // Ronda congela al abrirse los votantes y candidatos conectados en ese instante.
@@ -317,6 +360,8 @@ type Ronda struct {
 	// votos guarda el último voto válido por jugador (votante -> candidato).
 	// Es estado interno: no se serializa ni se proyecta.
 	votos map[string]string
+	// tono es el tono interno de la pregunta activa. No se proyecta.
+	tono Tono
 }
 
 // IncluyeVotante indica si el jugador quedó congelado como votante de la ronda.
@@ -344,6 +389,11 @@ type Resultado struct {
 	Pregunta string
 	Podio    []EntradaPodio
 	votos    map[string]string
+	// tono, efecto y afectados guardan la resolución interna del ego al
+	// cerrar la ronda. Ninguno de estos campos se serializa ni se proyecta.
+	tono      Tono
+	efecto    int
+	afectados []string
 }
 
 // EntradaClasificacion es una fila de la clasificación final.
@@ -406,9 +456,12 @@ type Estado struct {
 
 	// La cola pendiente es privada y nunca guarda autor. La preferente mezcla
 	// aportes del anfitrión y de invitados en orden FIFO; la base conserva el
-	// orden resultante del catálogo o la lista propia.
+	// orden resultante del catálogo o la lista propia. Los tonos van alineados
+	// con cada carril; los aportes siempre son neutros.
 	colaPreferente   []string
 	colaBase         []string
+	tonosPreferente  []Tono
+	tonosBase        []Tono
 	secuenciaSesion  int
 	secuenciaJugador int
 	secuenciaRonda   int
@@ -476,6 +529,12 @@ func NuevaSala(cfg Configuracion) (Estado, *ErrorDominio) {
 	if err != nil {
 		return Estado{}, err
 	}
+	textosBase := make([]string, 0, len(base))
+	tonosBase := make([]Tono, 0, len(base))
+	for _, pregunta := range base {
+		textosBase = append(textosBase, pregunta.texto)
+		tonosBase = append(tonosBase, pregunta.tono)
+	}
 
 	e := Estado{
 		PIN:           cfg.PIN,
@@ -483,7 +542,8 @@ func NuevaSala(cfg Configuracion) (Estado, *ErrorDominio) {
 		TemporizadorS: copiarTemporizador(cfg.TemporizadorS),
 		Fase:          FaseLobby,
 		Revision:      1,
-		colaBase:      base,
+		colaBase:      textosBase,
+		tonosBase:     tonosBase,
 	}
 	e.secuenciaSesion = 1
 	e.AnfitrionSesionID = idSesion(e.secuenciaSesion)
@@ -497,6 +557,7 @@ func NuevaSala(cfg Configuracion) (Estado, *ErrorDominio) {
 			Nombre:    nombreAnfitrion,
 			Avatar:    cfg.Anfitrion.Avatar,
 			Conectado: true,
+			ego:       EgoMaximo,
 		}
 		e.Sesiones = append(e.Sesiones, Sesion{
 			ID:            e.AnfitrionSesionID,
@@ -517,7 +578,12 @@ func NuevaSala(cfg Configuracion) (Estado, *ErrorDominio) {
 	return e, nil
 }
 
-func construirPreguntasBase(cfg Configuracion) ([]string, *ErrorDominio) {
+type preguntaBase struct {
+	texto string
+	tono  Tono
+}
+
+func construirPreguntasBase(cfg Configuracion) ([]preguntaBase, *ErrorDominio) {
 	propias, hayPropias, err := resolverListaPropia(cfg)
 	if err != nil {
 		return nil, err
@@ -532,7 +598,7 @@ func construirPreguntasBase(cfg Configuracion) ([]string, *ErrorDominio) {
 		if hayPropias {
 			return nil, nuevoError(CodigoEntradaInvalida)
 		}
-		return catalogoBarajado(cfg.Aleatorio), nil
+		return preguntasBaseNeutras(catalogoBarajado(cfg.Aleatorio)), nil
 	case FuentePropias:
 		if !hayPropias {
 			return nil, nuevoError(CodigoEntradaInvalida)
@@ -542,29 +608,63 @@ func construirPreguntasBase(cfg Configuracion) ([]string, *ErrorDominio) {
 		if !hayPropias {
 			return nil, nuevoError(CodigoEntradaInvalida)
 		}
-		base := make([]string, 0, len(propias)+len(catalogoBase))
+		base := make([]preguntaBase, 0, len(propias)+len(catalogoBase))
 		base = append(base, propias...)
-		base = append(base, catalogoBarajado(cfg.Aleatorio)...)
+		base = append(base, preguntasBaseNeutras(catalogoBarajado(cfg.Aleatorio))...)
 		return base, nil
 	default:
 		return nil, nuevoError(CodigoEntradaInvalida)
 	}
 }
 
-func resolverListaPropia(cfg Configuracion) ([]string, bool, *ErrorDominio) {
+func preguntasBaseNeutras(textos []string) []preguntaBase {
+	resultado := make([]preguntaBase, 0, len(textos))
+	for _, texto := range textos {
+		resultado = append(resultado, preguntaBase{texto: texto, tono: TonoNeutra})
+	}
+	return resultado
+}
+
+func resolverListaPropia(cfg Configuracion) ([]preguntaBase, bool, *ErrorDominio) {
 	haySlice := len(cfg.Preguntas) > 0
 	hayTexto := strings.TrimSpace(cfg.PreguntasPropias) != ""
-	if haySlice && hayTexto {
+	hayConTono := len(cfg.PreguntasConTono) > 0
+	fuentes := 0
+	if haySlice {
+		fuentes++
+	}
+	if hayTexto {
+		fuentes++
+	}
+	if hayConTono {
+		fuentes++
+	}
+	if fuentes > 1 {
 		return nil, false, nuevoError(CodigoEntradaInvalida)
 	}
+	if hayConTono {
+		resultado := make([]preguntaBase, 0, len(cfg.PreguntasConTono))
+		for _, pregunta := range cfg.PreguntasConTono {
+			normalizada, ok := normalizarPregunta(pregunta.Texto)
+			if !ok {
+				return nil, false, nuevoError(CodigoEntradaInvalida)
+			}
+			tono, okTono := normalizarTono(pregunta.Tono)
+			if !okTono {
+				return nil, false, nuevoError(CodigoEntradaInvalida)
+			}
+			resultado = append(resultado, preguntaBase{texto: normalizada, tono: tono})
+		}
+		return resultado, true, nil
+	}
 	if haySlice {
-		resultado := make([]string, 0, len(cfg.Preguntas))
+		resultado := make([]preguntaBase, 0, len(cfg.Preguntas))
 		for _, pregunta := range cfg.Preguntas {
 			normalizada, ok := normalizarPregunta(pregunta)
 			if !ok {
 				return nil, false, nuevoError(CodigoEntradaInvalida)
 			}
-			resultado = append(resultado, normalizada)
+			resultado = append(resultado, preguntaBase{texto: normalizada, tono: TonoNeutra})
 		}
 		return resultado, true, nil
 	}
@@ -573,7 +673,7 @@ func resolverListaPropia(cfg Configuracion) ([]string, bool, *ErrorDominio) {
 	}
 	texto := strings.ReplaceAll(cfg.PreguntasPropias, "\r\n", "\n")
 	texto = strings.ReplaceAll(texto, "\r", "\n")
-	resultado := make([]string, 0)
+	resultado := make([]preguntaBase, 0)
 	for _, linea := range strings.Split(texto, "\n") {
 		if strings.TrimSpace(linea) == "" {
 			continue
@@ -582,12 +682,23 @@ func resolverListaPropia(cfg Configuracion) ([]string, bool, *ErrorDominio) {
 		if !ok {
 			return nil, false, nuevoError(CodigoEntradaInvalida)
 		}
-		resultado = append(resultado, normalizada)
+		resultado = append(resultado, preguntaBase{texto: normalizada, tono: TonoNeutra})
 	}
 	if len(resultado) == 0 {
 		return nil, false, nil
 	}
 	return resultado, true, nil
+}
+
+func normalizarTono(tono Tono) (Tono, bool) {
+	switch tono {
+	case "", TonoNeutra:
+		return TonoNeutra, true
+	case TonoPulla, TonoCarino:
+		return tono, true
+	default:
+		return "", false
+	}
 }
 
 func catalogoBarajado(aleatorio GeneradorAleatorio) []string {
@@ -819,13 +930,16 @@ func (e Estado) cerrarPorPlazoYRechazar() Transicion {
 	return tr
 }
 
-// cerrarRondaActual puntúa y monta el podio de la ronda abierta una sola vez.
-// Cada votante cuyo último voto es para cualquier candidato del conjunto con
-// más votos suma exactamente 1; recibir votos no puntúa por sí mismo. El podio
-// público muestra como máximo 3 candidatos con algún voto, ordenados por votos
-// reales descendentes y, en empate, por orden de entrada (ronda.Candidatos ya
-// está congelado en orden de entrada). El porcentaje es
-// suelo(votos*100/N + 0,5), calculado con enteros; con N=0 el podio queda vacío.
+// cerrarRondaActual puntúa, monta el podio y resuelve el ego oculto de la
+// ronda abierta una sola vez. Cada votante cuyo último voto es para cualquier
+// candidato del conjunto con más votos suma exactamente 1; recibir votos no
+// puntúa por sí mismo. El podio público muestra como máximo 3 candidatos con
+// algún voto, ordenados por votos reales descendentes y, en empate, por orden
+// de entrada (ronda.Candidatos ya está congelado en orden de entrada). El
+// porcentaje es suelo(votos*100/N + 0,5), calculado con enteros; con N=0 el
+// podio queda vacío. El ego interno de todos los líderes (también los que no
+// caben en el podio) se ajusta según el tono y el consenso de los votos
+// válidos, sin afectar a los puntos ni a la clasificación.
 func (n *Estado) cerrarRondaActual() string {
 	ronda := n.Ronda
 	conteos := make(map[string]int, len(ronda.Candidatos))
@@ -873,15 +987,81 @@ func (n *Estado) cerrarRondaActual() string {
 		}
 	}
 
+	tono := ronda.tono
+	if tono == "" {
+		tono = TonoNeutra
+	}
+	var lideres []string
+	efecto := 0
+	afectados := []string(nil)
+	if totalVotos > 0 {
+		for _, candidatoID := range ronda.Candidatos {
+			if conteos[candidatoID] == maximo {
+				lideres = append(lideres, candidatoID)
+			}
+		}
+		if tono == TonoPulla || tono == TonoCarino {
+			efecto = efectoEgoPorConsenso(maximo, totalVotos)
+			n.aplicarEgo(lideres, tono, efecto)
+			afectados = append([]string(nil), lideres...)
+		}
+	}
+
 	n.Resultado = &Resultado{
-		Pregunta: ronda.Pregunta,
-		Podio:    podio,
-		votos:    copiarVotos(ronda.votos),
+		Pregunta:  ronda.Pregunta,
+		Podio:     podio,
+		votos:     copiarVotos(ronda.votos),
+		tono:      tono,
+		efecto:    efecto,
+		afectados: afectados,
 	}
 	n.Ronda = nil
 	n.Fase = FaseResultado
 	n.limpiarReloj()
 	return ronda.ID
+}
+
+// efectoEgoPorConsenso propone la magnitud del efecto según el apoyo del
+// conjunto líder en los votos válidos: máximo 30 con unanimidad de 2 o más
+// votos, 20 desde el 75 %, 15 desde el 50 % y mínimo 10 por debajo del 50 % o
+// cuando solo hay un voto válido. Las abstenciones no entran en el total.
+func efectoEgoPorConsenso(votosLider, totalVotos int) int {
+	if totalVotos <= 0 || votosLider <= 0 {
+		return 0
+	}
+	if totalVotos == 1 {
+		return EgoEfectoMinimo
+	}
+	if votosLider >= totalVotos {
+		return EgoEfectoUnanime
+	}
+	if votosLider*2 < totalVotos {
+		return EgoEfectoMinimo
+	}
+	if votosLider*4 < totalVotos*3 {
+		return EgoEfectoMayoria
+	}
+	return EgoEfectoAmplio
+}
+
+func (n *Estado) aplicarEgo(lideres []string, tono Tono, efecto int) {
+	for i := range n.Jugadores {
+		if !contieneID(lideres, n.Jugadores[i].ID) {
+			continue
+		}
+		switch tono {
+		case TonoPulla:
+			n.Jugadores[i].ego -= efecto
+			if n.Jugadores[i].ego < EgoMinimo {
+				n.Jugadores[i].ego = EgoMinimo
+			}
+		case TonoCarino:
+			n.Jugadores[i].ego += efecto
+			if n.Jugadores[i].ego > EgoMaximo {
+				n.Jugadores[i].ego = EgoMaximo
+			}
+		}
+	}
 }
 
 func (n *Estado) sumarAcierto(jugadorID string) {
@@ -997,6 +1177,7 @@ func (e Estado) AltaJugador(s SolicitudAltaJugador) Transicion {
 		Nombre:    nombre,
 		Avatar:    s.Avatar,
 		Conectado: true,
+		ego:       EgoMaximo,
 	})
 	return aceptar(n, Evento{
 		Tipo: EventoJugadorEntrado, Revision: n.Revision, Fase: n.Fase,
@@ -1155,23 +1336,34 @@ func (e Estado) aportarPregunta(texto string) Transicion {
 	n := e.clonar()
 	n.Revision++
 	n.colaPreferente = append(n.colaPreferente, normalizada)
+	n.tonosPreferente = append(n.tonosPreferente, TonoNeutra)
 	return aceptar(n, Evento{
 		Tipo: EventoPreguntaAportada, Revision: n.Revision, Fase: n.Fase,
 	})
 }
 
-func (n *Estado) consumirSiguientePregunta() (string, bool) {
+func (n *Estado) consumirSiguientePregunta() (string, Tono, bool) {
 	if len(n.colaPreferente) > 0 {
 		pregunta := n.colaPreferente[0]
+		tono := TonoNeutra
+		if len(n.tonosPreferente) > 0 {
+			tono = n.tonosPreferente[0]
+			n.tonosPreferente = append([]Tono(nil), n.tonosPreferente[1:]...)
+		}
 		n.colaPreferente = append([]string(nil), n.colaPreferente[1:]...)
-		return pregunta, true
+		return pregunta, tono, true
 	}
 	if len(n.colaBase) > 0 {
 		pregunta := n.colaBase[0]
+		tono := TonoNeutra
+		if len(n.tonosBase) > 0 {
+			tono = n.tonosBase[0]
+			n.tonosBase = append([]Tono(nil), n.tonosBase[1:]...)
+		}
 		n.colaBase = append([]string(nil), n.colaBase[1:]...)
-		return pregunta, true
+		return pregunta, tono, true
 	}
-	return "", false
+	return "", TonoNeutra, false
 }
 
 func (e Estado) buscarSesion(sesionID string) (Sesion, bool) {
@@ -1255,6 +1447,8 @@ func (e Estado) finalizar() Transicion {
 	n.Resultado = nil
 	n.colaPreferente = nil
 	n.colaBase = nil
+	n.tonosPreferente = nil
+	n.tonosBase = nil
 	n.limpiarReloj()
 	n.Fase = FaseFinalizado
 	n.Clasificacion = n.calcularClasificacion()
@@ -1264,7 +1458,7 @@ func (e Estado) finalizar() Transicion {
 }
 
 func (n *Estado) abrirSiguienteRonda(ahora time.Time) {
-	pregunta, ok := n.consumirSiguientePregunta()
+	pregunta, tono, ok := n.consumirSiguientePregunta()
 	if !ok {
 		panic("dominio: no se puede abrir ronda sin pregunta pendiente")
 	}
@@ -1285,6 +1479,7 @@ func (n *Estado) abrirSiguienteRonda(ahora time.Time) {
 		Votantes:   votantes,
 		Candidatos: candidatos,
 		votos:      make(map[string]string),
+		tono:       tono,
 	}
 	n.Resultado = nil
 	n.limpiarReloj()
@@ -1333,11 +1528,14 @@ func (e Estado) clonar() Estado {
 		resultado := *e.Resultado
 		resultado.Podio = append([]EntradaPodio(nil), e.Resultado.Podio...)
 		resultado.votos = copiarVotos(e.Resultado.votos)
+		resultado.afectados = append([]string(nil), e.Resultado.afectados...)
 		n.Resultado = &resultado
 	}
 	n.Clasificacion = append([]EntradaClasificacion(nil), e.Clasificacion...)
 	n.colaPreferente = append([]string(nil), e.colaPreferente...)
 	n.colaBase = append([]string(nil), e.colaBase...)
+	n.tonosPreferente = append([]Tono(nil), e.tonosPreferente...)
+	n.tonosBase = append([]Tono(nil), e.tonosBase...)
 	return n
 }
 

@@ -101,6 +101,23 @@ Los valores iniciales completos están en [PRODUCT.md](PRODUCT.md#valores-inicia
 - El podio público contiene únicamente la pregunta, los nombres, los avatares y los porcentajes de sus hasta tres entradas. No contiene votos individuales, autores de preguntas, puntos, distribución completa, votos totales ni participantes fuera del podio.
 - Al pulsar «Siguiente», el podio anterior desaparece por completo al abrirse la siguiente pregunta.
 
+## Ego oculto y tono interno de la pregunta
+
+- Cada pregunta tiene un **tono interno opcional**: `pulla`, `cariño` o neutra. Las preguntas sin tono, las aportadas por los usuarios y las del catálogo actual se tratan como **neutras**. El tono no se elige en la interfaz, no se muestra en ningún rol, no se clasifica a partir del texto y no modifica el catálogo ni los aportes.
+- Cada jugador tiene un **ego interno** en el rango ajustable `0–100` que empieza al máximo (`100`) al entrar en la sala. Es estado privado del dominio Go: no se incluye en instantáneas, mensajes, eventos ni logs, y ninguna magnitud o indicador de ego se muestra en móvil o televisión.
+- El ego se resuelve **una sola vez por ronda**, al cerrarla por último voto válido, por vencimiento del plazo o por cierre manual en ronda ilimitada. Los cierres repetidos o tardíos no lo vuelven a aplicar. Saltar la pregunta o finalizar durante una ronda abierta **cancela** la ronda sin tocar el ego; la pausa no resuelve nada hasta el cierre.
+- La resolución usa solo los **votos válidos** (`N`); las abstenciones no suman ni entran en el denominador. Sea `M` el máximo de votos recibidos, los **líderes** son todos los candidatos con `M` votos, también los empatados que no caben en el podio visible de tres. El apoyo que se evalúa para cada líder es `M / N` (en un empate no se suman los votos de los distintos líderes).
+- Efectos propuestos y ajustables según el apoyo:
+  - apoyo inferior al 50 %: `10`;
+  - apoyo desde el 50 % y antes del 75 %: `15`;
+  - apoyo desde el 75 % sin unanimidad: `20`;
+  - unanimidad con dos votos válidos o más: `30`;
+  - un único voto válido cuenta siempre como efecto mínimo (`10`), aunque sea el único y represente el 100 %;
+  - sin votos válidos (`N = 0`) no hay líderes ni efecto.
+- **Pulla** resta el efecto del ego de cada líder; **cariño** lo suma; **neutral** no altera el ego. El ego se acota siempre a `0–100`: una pulla en `10` deja `0` y siguientes pullas no bajan de `0`; un cariño en `0` recupera desde cero y un cariño en `95` con efecto `20` se queda en `100` sin superarlo.
+- El ego **no elimina a nadie** ni afecta a la elegibilidad, los candidatos, los votantes, el podio, los aciertos, la clasificación final ni la finalización: los puntos y el orden de la clasificación se mantienen exactamente igual. Un jugador con ego `0` sigue jugando, votando y apareciendo en la clasificación.
+- Los ejemplos con tono distintos de neutro viven únicamente en las pruebas locales del dominio ([ego_test.go](../internal/dominio/ego_test.go)); el catálogo embebido no incluye tonos.
+
 ## Clasificación final
 
 - La clasificación se calcula y se muestra **solo al finalizar la partida**; nunca antes, ni en instantáneas, ni en mensajes de WebSocket, ni en el DOM. Durante la partida no hay marcador acumulado visible ni ranking provisional; solo existe el podio público de la ronda cerrada.
