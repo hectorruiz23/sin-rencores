@@ -310,7 +310,7 @@ func decodificarMensaje(c *clienteWS, datos []byte) sobreServidor {
 	sobre := sobreServidor{crudo: datos, tipo: tipo}
 	switch tipo {
 	case "snapshot":
-		if !clavesExactas(objeto, "tipo", "revision", "hora_servidor", "fase", "sala", "plazo", "pausa", "lobby", "ronda", "resultado", "clasificacion", "tu") {
+		if !clavesExactas(objeto, "tipo", "revision", "hora_servidor", "fase", "sala", "plazo", "progreso", "pausa", "lobby", "ronda", "resultado", "clasificacion", "tu") {
 			fallar("%s: snapshot con campos inesperados: %s", c.nombre, datos)
 		}
 		var snap dominio.Snapshot
@@ -636,9 +636,13 @@ func main() {
 	ronda1 := wsHostA.recibirSnapshot(6)
 	exigir(ronda1.Fase == dominio.FaseTurnoAbierto && ronda1.Ronda != nil && ronda1.Ronda.ID == "r-1", "ronda 1 de A inesperada")
 	exigir(len(ronda1.Ronda.Candidatos) == 4, "candidatos de A inesperados: %d", len(ronda1.Ronda.Candidatos))
+	exigir(ronda1.Progreso != nil && *ronda1.Progreso == (dominio.ProgresoSnapshot{Emitidos: 0, Total: 4}),
+		"progreso inicial de A inesperado: %+v", ronda1.Progreso)
 	for _, c := range []*clienteWS{wsCarlosA, wsMariaA, wsPabloA, wsObsA} {
 		snap := c.recibirSnapshot(6)
 		exigir(snap.Ronda != nil && snap.Ronda.ID == "r-1" && snap.Tu.Voto == nil, "%s: apertura sin voto propio esperada", c.nombre)
+		exigir(snap.Progreso != nil && *snap.Progreso == (dominio.ProgresoSnapshot{Emitidos: 0, Total: 4}),
+			"%s: progreso inicial no coincide con el agregado", c.nombre)
 	}
 	candidatos := ronda1.Ronda.Candidatos
 
@@ -664,9 +668,13 @@ func main() {
 	wsCarlosA.recibirConfirmacion("voto-carlos", "votar", 7)
 	snapVoto := wsCarlosA.recibirSnapshot(7)
 	exigir(snapVoto.Tu.Voto != nil && snapVoto.Tu.Voto.CandidatoID == candidatos[2].ID, "Carlos no ve su voto propio")
+	exigir(snapVoto.Progreso != nil && *snapVoto.Progreso == (dominio.ProgresoSnapshot{Emitidos: 1, Total: 4}),
+		"progreso tras el voto de Carlos inesperado: %+v", snapVoto.Progreso)
 	for _, c := range []*clienteWS{wsHostA, wsMariaA, wsPabloA, wsObsA} {
 		snap := c.recibirSnapshot(7)
 		exigir(snap.Tu.Voto == nil, "%s recibió el voto de Carlos", c.nombre)
+		exigir(snap.Progreso != nil && *snap.Progreso == (dominio.ProgresoSnapshot{Emitidos: 1, Total: 4}),
+			"%s: progreso agregado inesperado: %+v", c.nombre, snap.Progreso)
 		exigir(!bytes.Contains(c.ultimoCrudo, []byte("voto-carlos")), "%s recibió la confirmación ajena", c.nombre)
 	}
 
@@ -674,9 +682,13 @@ func main() {
 	wsCarlosA.recibirConfirmacion("cambio-carlos", "cambiar_voto", 8)
 	snapCambio := wsCarlosA.recibirSnapshot(8)
 	exigir(snapCambio.Tu.Voto != nil && snapCambio.Tu.Voto.CandidatoID == candidatos[0].ID, "Carlos no ve su voto cambiado")
+	exigir(snapCambio.Progreso != nil && *snapCambio.Progreso == (dominio.ProgresoSnapshot{Emitidos: 1, Total: 4}),
+		"el cambio de voto no debe duplicar el progreso: %+v", snapCambio.Progreso)
 	for _, c := range []*clienteWS{wsHostA, wsMariaA, wsPabloA, wsObsA} {
 		snap := c.recibirSnapshot(8)
 		exigir(snap.Tu.Voto == nil, "%s recibió el voto cambiado de Carlos", c.nombre)
+		exigir(snap.Progreso != nil && *snap.Progreso == (dominio.ProgresoSnapshot{Emitidos: 1, Total: 4}),
+			"%s: el progreso tras el cambio inesperado: %+v", c.nombre, snap.Progreso)
 		exigir(!bytes.Contains(c.ultimoCrudo, []byte(`"candidato_id"`)), "%s recibió un mapa de votos", c.nombre)
 		exigir(!bytes.Contains(c.ultimoCrudo, []byte("cambio-carlos")), "%s recibió la confirmación ajena", c.nombre)
 	}
@@ -707,6 +719,7 @@ func main() {
 	wsHostA.recibirConfirmacion("a-cierre", "cerrar_ronda", 12)
 	resultado := wsHostA.recibirSnapshot(12)
 	exigir(resultado.Fase == dominio.FaseResultado && resultado.Resultado != nil, "A no cerró en resultado")
+	exigir(resultado.Progreso == nil, "el resultado no debe exponer progreso de votación")
 	podio := resultado.Resultado.Podio
 	exigir(len(podio) == 3, "podio con %d entradas, esperaba 3", len(podio))
 	exigir(podio[0].Nombre == "Héctor" && podio[0].Porcentaje == 50 &&

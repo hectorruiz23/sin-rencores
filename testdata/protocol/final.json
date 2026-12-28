@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "final",
-  "descripcion": "El anfitrión jugador finaliza desde el resultado ya revelado de la sala ilimitada anterior. Se conserva la puntuación de la ronda cerrada y el snapshot terminal muestra la clasificación por aciertos (los tres jugadores con 1 acierto comparten la posición 1 y los dos con 0 comparten la 4, en orden de entrada). Todos los controles quedan desactivados y no se expone ningún secreto, voto individual ni pregunta pendiente.",
+  "descripcion": "El anfitrión jugador finaliza desde el resultado ya revelado de la sala ilimitada anterior. Se conserva la puntuación de la ronda cerrada y el snapshot terminal muestra la clasificación por aciertos (los tres jugadores con 1 acierto comparten la posición 1 y los dos con 0 comparten la 4, en orden de entrada). Todos los controles quedan desactivados, progreso es null y no se expone ningún secreto, voto individual ni pregunta pendiente.",
   "entrada": {
     "transporte": "ws",
     "ruta": "/api/salas/K7M2QX/ws",
@@ -35,6 +35,7 @@
           "url_publica": "/j/K7M2QX"
         },
         "plazo": null,
+        "progreso": null,
         "pausa": {
           "activa": false,
           "desde": null

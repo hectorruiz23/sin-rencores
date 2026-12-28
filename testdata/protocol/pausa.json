@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "pausa",
-  "descripcion": "El anfitrión jugador pausa el turno abierto cuando quedaban 7 segundos. El plazo queda congelado (vence_en null y restante_ms 7000), la fase pasa a pausa y los controles de host cambian a reanudar, saltar y finalizar; nadie puede votar mientras dura la pausa y el voto propio ya emitido se conserva.",
+  "descripcion": "El anfitrión jugador pausa el turno abierto cuando quedaban 7 segundos. El plazo queda congelado (vence_en null y restante_ms 7000), la fase pasa a pausa y los controles de host cambian a reanudar, saltar y finalizar; el progreso agregado queda congelado en 2 de 5 sin desglose por persona. Nadie puede votar mientras dura la pausa y el voto propio ya emitido se conserva.",
   "entrada": {
     "transporte": "ws",
     "ruta": "/api/salas/K7M2QX/ws",
@@ -38,6 +38,10 @@
           "tipo": "temporizado",
           "vence_en": null,
           "restante_ms": 7000
+        },
+        "progreso": {
+          "emitidos": 2,
+          "total": 5
         },
         "pausa": {
           "activa": true,

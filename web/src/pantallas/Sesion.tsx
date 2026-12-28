@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Snapshot } from '../cliente/protocolo'
 import type { EstadoConexion, ResultadoComando } from '../cliente/sesion'
 import { useSesion, type OpcionesUseSesion } from '../cliente/useSesion'
@@ -10,6 +10,9 @@ import {
   CompositorPregunta,
   ElementoLista,
   Lista,
+  ListaCandidatosPasiva,
+  Papeleta,
+  ProgresoVotos,
   Temporizador,
   type ResultadoEnvioPregunta,
 } from '../componentes'
@@ -91,6 +94,32 @@ export function Sesion({
     return { ok: false, error: { mensaje: resultado.error.mensaje } }
   }
 
+  const enviarVoto = async (
+    candidatoId: string,
+  ): Promise<ResultadoComando> => {
+    const actual = sesion.snapshot
+    if (!actual || !actual.ronda) {
+      return {
+        ok: false,
+        error: {
+          tipo: 'error',
+          id: null,
+          codigo: 'ronda_invalida',
+          mensaje: 'No hay una ronda activa.',
+          revision: sesion.version,
+          reintentable: false,
+        },
+      }
+    }
+    const yaVoto =
+      actual.tu.voto !== null && actual.tu.voto.ronda_id === actual.ronda.id
+    return sesion.enviarComando(yaVoto ? 'cambiar_voto' : 'votar', {
+      candidato_id: candidatoId,
+    })
+  }
+
+  const cerrarRonda = () => sesion.enviarComando('cerrar_ronda', {})
+
   return (
     <VistaSesion
       snapshot={sesion.snapshot}
@@ -101,6 +130,8 @@ export function Sesion({
       cerrando={sesion.cerrando}
       onIniciar={() => sesion.enviarComando('iniciar_partida', {})}
       onEnviarPregunta={enviarPregunta}
+      onVotar={enviarVoto}
+      onCerrarRonda={cerrarRonda}
       onReintentar={sesion.reintentarAhora}
       onReconectar={sesion.reconectarAhora}
     />
@@ -116,6 +147,8 @@ export interface VistaSesionProps {
   cerrando: boolean
   onIniciar: () => Promise<ResultadoComando>
   onEnviarPregunta: (texto: string) => Promise<ResultadoEnvioPregunta>
+  onVotar: (candidatoId: string) => Promise<ResultadoComando>
+  onCerrarRonda: () => Promise<ResultadoComando>
   onReintentar: () => void
   onReconectar: () => void
   origen?: string
@@ -130,12 +163,21 @@ export function VistaSesion({
   cerrando,
   onIniciar,
   onEnviarPregunta,
+  onVotar,
+  onCerrarRonda,
   onReintentar,
   onReconectar,
   origen,
 }: VistaSesionProps) {
   const [iniciando, setIniciando] = useState(false)
   const [errorInicio, setErrorInicio] = useState<string | null>(null)
+  const [votoPendiente, setVotoPendiente] = useState<{
+    rondaId: string
+    candidatoId: string
+  } | null>(null)
+  const [errorVoto, setErrorVoto] = useState<string | null>(null)
+  const [cerrandoRonda, setCerrandoRonda] = useState(false)
+  const [errorCierre, setErrorCierre] = useState<string | null>(null)
   const jugadores = snapshot.lobby?.jugadores ?? []
   const esLobby = snapshot.fase === 'lobby'
   const esObservador = snapshot.tu.rol === 'observador'
@@ -144,6 +186,34 @@ export function VistaSesion({
   const puedeAportar =
     snapshot.tu.puede_aportar && !esObservador && snapshot.fase !== 'finalizado'
   const conectado = estado === 'conectado'
+  const rondaIdActual = snapshot.ronda?.id ?? null
+
+  useEffect(() => {
+    setVotoPendiente(null)
+    setErrorVoto(null)
+    setCerrandoRonda(false)
+    setErrorCierre(null)
+  }, [rondaIdActual, snapshot.fase])
+
+  useEffect(() => {
+    if (!votoPendiente) return
+    if (
+      snapshot.fase !== 'turno_abierto' ||
+      snapshot.ronda?.id !== votoPendiente.rondaId
+    ) {
+      setVotoPendiente(null)
+      return
+    }
+    const voto = snapshot.tu.voto
+    if (
+      voto !== null &&
+      voto.ronda_id === votoPendiente.rondaId &&
+      voto.candidato_id === votoPendiente.candidatoId
+    ) {
+      setVotoPendiente(null)
+      setErrorVoto(null)
+    }
+  }, [snapshot, votoPendiente])
 
   async function manejarInicio() {
     if (iniciando) return
@@ -153,6 +223,51 @@ export function VistaSesion({
     setIniciando(false)
     if (!resultado.ok) {
       setErrorInicio(resultado.error.mensaje)
+    }
+  }
+
+  async function manejarVoto(candidatoId: string) {
+    const ronda = snapshot.ronda
+    if (
+      !ronda ||
+      !snapshot.tu.puede_votar ||
+      !conectado ||
+      votoPendiente !== null
+    ) {
+      return
+    }
+    const votoActual = snapshot.tu.voto
+    if (
+      votoActual !== null &&
+      votoActual.ronda_id === ronda.id &&
+      votoActual.candidato_id === candidatoId
+    ) {
+      return
+    }
+    const pendiente = { rondaId: ronda.id, candidatoId }
+    setErrorVoto(null)
+    setVotoPendiente(pendiente)
+    const resultado = await onVotar(candidatoId)
+    if (!resultado.ok) {
+      setVotoPendiente((actual) =>
+        actual !== null &&
+        actual.rondaId === pendiente.rondaId &&
+        actual.candidatoId === pendiente.candidatoId
+          ? null
+          : actual,
+      )
+      setErrorVoto(resultado.error.mensaje)
+    }
+  }
+
+  async function manejarCierreRonda() {
+    if (cerrandoRonda) return
+    setCerrandoRonda(true)
+    setErrorCierre(null)
+    const resultado = await onCerrarRonda()
+    if (!resultado.ok) {
+      setCerrandoRonda(false)
+      setErrorCierre(resultado.error.mensaje)
     }
   }
 
@@ -241,6 +356,37 @@ export function VistaSesion({
       const ronda = snapshot.ronda
       if (!ronda) return null
       const esPausa = snapshot.fase === 'pausa'
+      const esJugadorParticipante =
+        (snapshot.tu.rol === 'jugador' ||
+          snapshot.tu.rol === 'anfitrion_jugador') &&
+        propio !== null
+      const esTardio =
+        esJugadorParticipante &&
+        propio !== null &&
+        !ronda.candidatos.some((candidato) => candidato.id === propio.id)
+      const votoRonda =
+        snapshot.tu.voto !== null && snapshot.tu.voto.ronda_id === ronda.id
+          ? snapshot.tu.voto
+          : null
+      const pendienteRonda =
+        votoPendiente !== null && votoPendiente.rondaId === ronda.id
+          ? votoPendiente.candidatoId
+          : null
+      const estadoVoto = (() => {
+        if (pendienteRonda !== null) return 'Enviando…'
+        if (votoRonda !== null) {
+          const nombre =
+            ronda.candidatos.find(
+              (candidato) => candidato.id === votoRonda.candidato_id,
+            )?.nombre ?? votoRonda.candidato_id
+          return esPausa
+            ? `Tu voto guardado: ${nombre} (privado)`
+            : `Tu voto: ${nombre} (privado)`
+        }
+        if (esTardio) return 'Sin voto en esta ronda.'
+        if (esPausa) return 'No has votado en esta ronda.'
+        return 'Aún no has votado.'
+      })()
       return (
         <>
           <div className="ronda-cabecera">
@@ -260,16 +406,67 @@ export function VistaSesion({
             </p>
           )}
           <p className="pregunta-activa">{ronda.pregunta}</p>
-          <Lista titulo="Candidatos" etiqueta="Candidatos">
-            {ronda.candidatos.map((candidato) => (
-              <ElementoLista
-                key={candidato.id}
-                avatar={candidato.avatar}
-                nombre={candidato.nombre}
-                propio={propio?.id === candidato.id}
+          {esTardio && (
+            <p className="aviso-tardio" role="status">
+              Entraste tarde: en esta ronda no votas; sí en la siguiente.
+            </p>
+          )}
+          {esJugadorParticipante ? (
+            <>
+              <Papeleta
+                rondaId={ronda.id}
+                candidatos={ronda.candidatos}
+                votoPropio={votoRonda}
+                puedeVotar={snapshot.tu.puede_votar}
+                deshabilitado={!conectado}
+                pendienteCandidatoId={pendienteRonda}
+                propioId={propio?.id ?? null}
+                onVotar={manejarVoto}
               />
-            ))}
-          </Lista>
+              <p
+                className="papeleta__estado"
+                role="status"
+                aria-live="polite"
+              >
+                {estadoVoto}
+              </p>
+              {errorVoto && (
+                <Aviso tono="error" titulo="No se pudo registrar tu voto">
+                  {errorVoto}
+                </Aviso>
+              )}
+            </>
+          ) : (
+            <>
+              {snapshot.progreso !== null && (
+                <ProgresoVotos progreso={snapshot.progreso} />
+              )}
+              <ListaCandidatosPasiva
+                candidatos={ronda.candidatos}
+                propioId={propio?.id ?? null}
+              />
+            </>
+          )}
+          {controles !== null && controles.cerrar_ronda && (
+            <div className="ronda-controles">
+              <Boton
+                variante="principal"
+                tamano="grande"
+                className="boton--bloque"
+                cargando={cerrandoRonda}
+                textoCargando="Cerrando…"
+                disabled={!conectado}
+                onClick={manejarCierreRonda}
+              >
+                Cerrar ronda
+              </Boton>
+              {errorCierre && (
+                <Aviso tono="error" titulo="No se pudo cerrar la ronda">
+                  {errorCierre}
+                </Aviso>
+              )}
+            </div>
+          )}
           {compositor()}
         </>
       )

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "caso": "resultado",
-  "descripcion": "Cierre manual de la ronda 1 en una sala con temporizador ilimitado. Los cinco votos coinciden con el ejemplo_base de testdata/partidas.json. El snapshot de resultado contiene solo la pregunta y el podio público de hasta tres entradas con nombre, avatar y porcentaje; no incluye votos individuales, recuentos, distribución completa, autores, puntos ni clasificación.",
+  "descripcion": "Cierre manual de la ronda 1 en una sala con temporizador ilimitado. Los cinco votos coinciden con el ejemplo_base de testdata/partidas.json. El snapshot de resultado contiene solo la pregunta y el podio público de hasta tres entradas con nombre, avatar y porcentaje; progreso es null y no incluye votos individuales, recuentos, distribución completa, autores, puntos ni clasificación.",
   "entrada": {
     "transporte": "ws",
     "ruta": "/api/salas/K7M2QX/ws",
@@ -35,6 +35,7 @@
           "url_publica": "/j/K7M2QX"
         },
         "plazo": null,
+        "progreso": null,
         "pausa": {
           "activa": false,
           "desde": null

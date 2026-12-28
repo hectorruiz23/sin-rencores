@@ -74,6 +74,7 @@ type snapshotProtocolo struct {
 	Fase          string                   `json:"fase"`
 	Sala          salaProtocolo            `json:"sala"`
 	Plazo         *plazoProtocolo          `json:"plazo"`
+	Progreso      *progresoProtocolo       `json:"progreso"`
 	Pausa         pausaProtocolo           `json:"pausa"`
 	Lobby         *lobbyProtocolo          `json:"lobby"`
 	Ronda         *rondaProtocolo          `json:"ronda"`
@@ -93,6 +94,11 @@ type plazoProtocolo struct {
 	Tipo       string  `json:"tipo"`
 	VenceEn    *string `json:"vence_en"`
 	RestanteMS *int    `json:"restante_ms"`
+}
+
+type progresoProtocolo struct {
+	Emitidos int `json:"emitidos"`
+	Total    int `json:"total"`
 }
 
 type pausaProtocolo struct {
@@ -283,7 +289,7 @@ func decodificarMensaje(data []byte) (mensajeDecodificado, error) {
 		return mensajeDecodificado{Tipo: fallo.Tipo, Error: &fallo}, nil
 	case "snapshot":
 		if err := validarClavesExactas(data, "snapshot",
-			"tipo", "revision", "hora_servidor", "fase", "sala", "plazo", "pausa",
+			"tipo", "revision", "hora_servidor", "fase", "sala", "plazo", "progreso", "pausa",
 			"lobby", "ronda", "resultado", "clasificacion", "tu"); err != nil {
 			return mensajeDecodificado{}, err
 		}
@@ -445,6 +451,9 @@ func validarSnapshot(s *snapshotProtocolo) error {
 		if err := validarPlazo(s, s.Plazo, false, hora); err != nil {
 			return err
 		}
+		if s.Progreso != nil && s.Progreso.Total != len(s.Ronda.Candidatos) {
+			return fmt.Errorf("progreso.total=%d no coincide con candidatos=%d", s.Progreso.Total, len(s.Ronda.Candidatos))
+		}
 	case "pausa":
 		if s.Lobby != nil || s.Ronda == nil || s.Resultado != nil || s.Clasificacion != nil || s.Plazo == nil {
 			return fmt.Errorf("snapshot de pausa con campos incoherentes")
@@ -454,6 +463,9 @@ func validarSnapshot(s *snapshotProtocolo) error {
 		}
 		if err := validarPlazo(s, s.Plazo, true, hora); err != nil {
 			return err
+		}
+		if s.Progreso != nil && s.Progreso.Total != len(s.Ronda.Candidatos) {
+			return fmt.Errorf("progreso.total=%d no coincide con candidatos=%d", s.Progreso.Total, len(s.Ronda.Candidatos))
 		}
 	case "resultado":
 		if s.Lobby != nil || s.Ronda != nil || s.Resultado == nil || s.Clasificacion != nil || s.Plazo != nil {
@@ -978,6 +990,9 @@ func validarVoto(t *testing.T, archivo archivoProtocolo) {
 	if snap.Tu.Controles != nil {
 		t.Fatal("un jugador no debe recibir controles de anfitrion")
 	}
+	if snap.Progreso == nil || *snap.Progreso != (progresoProtocolo{Emitidos: 1, Total: 5}) {
+		t.Fatalf("progreso agregado tras el voto inesperado: %+v", snap.Progreso)
+	}
 }
 
 func validarCambio(t *testing.T, archivo archivoProtocolo) {
@@ -1002,6 +1017,9 @@ func validarCambio(t *testing.T, archivo archivoProtocolo) {
 	if !snap.Tu.PuedeVotar || snap.Tu.Controles != nil {
 		t.Fatal("salida de cambio con permisos inesperados")
 	}
+	if snap.Progreso == nil || *snap.Progreso != (progresoProtocolo{Emitidos: 1, Total: 5}) {
+		t.Fatalf("el cambio de voto no debe duplicar el progreso: %+v", snap.Progreso)
+	}
 }
 
 func validarPausa(t *testing.T, archivo archivoProtocolo) {
@@ -1025,6 +1043,9 @@ func validarPausa(t *testing.T, archivo archivoProtocolo) {
 	}
 	if snap.Tu.Controles == nil || !snap.Tu.Controles.Reanudar || !snap.Tu.Controles.Saltar || !snap.Tu.Controles.Finalizar {
 		t.Fatalf("controles de pausa inesperados: %+v", snap.Tu.Controles)
+	}
+	if snap.Progreso == nil || *snap.Progreso != (progresoProtocolo{Emitidos: 2, Total: 5}) {
+		t.Fatalf("progreso congelado en pausa inesperado: %+v", snap.Progreso)
 	}
 }
 

@@ -496,10 +496,16 @@ func TestWebSocketComandosIdempotenciaPrivacidadYReemplazo(t *testing.T) {
 	if snapVoto.Tu.Voto == nil || snapVoto.Tu.Voto.RondaID != "r-1" || snapVoto.Tu.Voto.CandidatoID != candidatos[2].ID {
 		t.Fatalf("el votante debe ver su voto propio: %+v", snapVoto.Tu.Voto)
 	}
+	if snapVoto.Progreso == nil || *snapVoto.Progreso != (dominio.ProgresoSnapshot{Emitidos: 1, Total: 4}) {
+		t.Fatalf("progreso agregado del votante inesperado: %+v", snapVoto.Progreso)
+	}
 	for cliente, nombre := range map[*clienteWSPrueba]string{wsHost: "Héctor", wsMaria: "María", wsPablo: "Pablo", wsObs: "observador"} {
 		snap := cliente.recibirSnapshot(t, 7)
 		if snap.Tu.Voto != nil {
 			t.Fatalf("%s no debe recibir el voto de Carlos: %+v", nombre, snap.Tu.Voto)
+		}
+		if snap.Progreso == nil || *snap.Progreso != (dominio.ProgresoSnapshot{Emitidos: 1, Total: 4}) {
+			t.Fatalf("%s debe recibir solo el progreso agregado: %+v", nombre, snap.Progreso)
 		}
 		if bytes.Contains(cliente.ultimoCrudo, []byte(`"candidato_id"`)) {
 			t.Fatalf("%s recibió un candidato_id de voto ajeno", nombre)
@@ -513,9 +519,16 @@ func TestWebSocketComandosIdempotenciaPrivacidadYReemplazo(t *testing.T) {
 	if snapCambio.Tu.Voto == nil || snapCambio.Tu.Voto.CandidatoID != candidatos[0].ID {
 		t.Fatalf("el voto cambiado no se refleja: %+v", snapCambio.Tu.Voto)
 	}
+	if snapCambio.Progreso == nil || *snapCambio.Progreso != (dominio.ProgresoSnapshot{Emitidos: 1, Total: 4}) {
+		t.Fatalf("el cambio de voto no debe duplicar el progreso: %+v", snapCambio.Progreso)
+	}
 	for cliente := range map[*clienteWSPrueba]bool{wsHost: true, wsMaria: true, wsPablo: true, wsObs: true} {
-		if snap := cliente.recibirSnapshot(t, 8); snap.Tu.Voto != nil {
+		snap := cliente.recibirSnapshot(t, 8)
+		if snap.Tu.Voto != nil {
 			t.Fatalf("otro cliente recibió el voto cambiado: %+v", snap.Tu.Voto)
+		}
+		if snap.Progreso == nil || *snap.Progreso != (dominio.ProgresoSnapshot{Emitidos: 1, Total: 4}) {
+			t.Fatalf("progreso agregado tras el cambio inesperado: %+v", snap.Progreso)
 		}
 	}
 

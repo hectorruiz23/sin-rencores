@@ -41,6 +41,7 @@ export type Plazo = {
   vence_en: string | null
   restante_ms: number | null
 }
+export type Progreso = { emitidos: number; total: number }
 export type Pausa = { activa: boolean; desde: string | null }
 export type JugadorLobby = Jugador & { anfitrion: boolean }
 export type Lobby = { jugadores: JugadorLobby[] }
@@ -60,6 +61,7 @@ export type Snapshot = {
   fase: Fase
   sala: Sala
   plazo: Plazo | null
+  progreso: Progreso | null
   pausa: Pausa
   lobby: Lobby | null
   ronda: Ronda | null
@@ -300,6 +302,19 @@ function leerPlazo(valor: unknown, donde: string): Plazo {
       vence_en: obj.vence_en === null ? null : esFechaUTC(obj.vence_en, `${d}.vence_en`),
       restante_ms: obj.restante_ms === null ? null : entero(obj.restante_ms, `${d}.restante_ms`),
     }
+  })
+}
+
+function leerProgreso(valor: unknown, donde: string): Progreso {
+  return leerObjeto(valor, donde, ['emitidos', 'total'], (obj, d) => {
+    const progreso = {
+      emitidos: entero(obj.emitidos, `${d}.emitidos`),
+      total: entero(obj.total, `${d}.total`),
+    }
+    if (progreso.total < 1 || progreso.emitidos < 0 || progreso.emitidos > progreso.total) {
+      throw new Error(`${d}: progreso inválido`)
+    }
+    return progreso
   })
 }
 
@@ -547,6 +562,13 @@ function validarSnapshot(snap: Snapshot): void {
       throw new Error('tu.puede_votar=true incoherente con la fase y el rol')
     }
   }
+  if (snap.fase === 'turno_abierto' || snap.fase === 'pausa') {
+    if (snap.progreso === null) {
+      throw new Error('snapshot de turno sin progreso')
+    }
+  } else if (snap.progreso !== null) {
+    throw new Error('progreso presente fuera de ronda activa')
+  }
   switch (snap.fase) {
     case 'lobby':
       if (snap.plazo !== null || snap.ronda !== null || snap.resultado !== null || snap.clasificacion !== null) {
@@ -573,8 +595,11 @@ function validarSnapshot(snap: Snapshot): void {
       break
     case 'turno_abierto':
     case 'pausa': {
-      if (snap.lobby !== null || snap.ronda === null || snap.resultado !== null || snap.clasificacion !== null || snap.plazo === null) {
+      if (snap.lobby !== null || snap.ronda === null || snap.resultado !== null || snap.clasificacion !== null || snap.plazo === null || snap.progreso === null) {
         throw new Error('snapshot de turno con campos incoherentes')
+      }
+      if (snap.progreso.total !== snap.ronda.candidatos.length) {
+        throw new Error('progreso.total incoherente con candidatos de la ronda')
       }
       const enPausa = snap.fase === 'pausa'
       if (snap.plazo.tipo === 'temporizado') {
@@ -652,6 +677,7 @@ export function leerSnapshot(valor: unknown, donde: string): Snapshot {
       'fase',
       'sala',
       'plazo',
+      'progreso',
       'pausa',
       'lobby',
       'ronda',
@@ -674,6 +700,7 @@ export function leerSnapshot(valor: unknown, donde: string): Snapshot {
         fase: fase as Fase,
         sala: leerSala(obj.sala, `${d}.sala`),
         plazo: leerOpcional(obj.plazo, `${d}.plazo`, leerPlazo),
+        progreso: leerOpcional(obj.progreso, `${d}.progreso`, leerProgreso),
         pausa: leerPausa(obj.pausa, `${d}.pausa`),
         lobby: leerOpcional(obj.lobby, `${d}.lobby`, leerLobby),
         ronda: leerOpcional(obj.ronda, `${d}.ronda`, leerRonda),

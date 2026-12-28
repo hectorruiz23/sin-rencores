@@ -183,7 +183,7 @@ func verificarCredencialPrueba(t *testing.T, credencial, pin string) {
 func verificarSnapshotPrueba(t *testing.T, snapshotRaw json.RawMessage, credencial string) {
 	t.Helper()
 	validarClavesExactasPrueba(t, snapshotRaw, "snapshot",
-		"tipo", "revision", "hora_servidor", "fase", "sala", "plazo", "pausa",
+		"tipo", "revision", "hora_servidor", "fase", "sala", "plazo", "progreso", "pausa",
 		"lobby", "ronda", "resultado", "clasificacion", "tu")
 	var snapshot dominio.Snapshot
 	decodificarEstrictoPrueba(t, snapshotRaw, &snapshot)
