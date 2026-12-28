@@ -20,6 +20,7 @@ import {
   EstadoCargando,
   EstadoVacio,
   Lista,
+  Podio,
   Progreso,
   Temporizador,
   formatearTiempo,
@@ -518,5 +519,230 @@ describe('Avatar: aspectos y reacciones', () => {
     expect(container.querySelector('.avatar__vineta')).toBeNull()
     expect(container.querySelector('.avatar__aspecto')).toBeNull()
     expect(container.querySelector('.avatar')?.getAttribute('data-reaccion')).toBeNull()
+  })
+})
+
+
+describe('Podio: reacciones, aspectos y accesibilidad', () => {
+  const pregunta = '¿Quién se lleva el trozo más grande?'
+
+  it('solo reaccionan las entradas con palazo o cariño al revelar, con su aspecto y descripción accesible sin magnitudes', () => {
+    const { container } = render(
+      <Podio
+        pregunta={pregunta}
+        animar
+        rondaId="r-7"
+        entradas={[
+          {
+            nombre: 'Ana',
+            avatar: 'gato',
+            porcentaje: 80,
+            aspecto: 'tirita',
+            reaccion: 'palazo',
+          },
+          {
+            nombre: 'Bruno',
+            avatar: 'oso',
+            porcentaje: 20,
+            aspecto: 'feliz',
+            reaccion: 'curacion',
+          },
+          {
+            nombre: 'Carla',
+            avatar: 'tortuga',
+            porcentaje: 10,
+            aspecto: 'feliz',
+            reaccion: 'ninguna',
+          },
+        ]}
+      />,
+    )
+    const filas = Array.from(container.querySelectorAll('.podio__entrada'))
+    expect(filas).toHaveLength(3)
+
+    const ana = filas[0]!
+    expect(ana.querySelector('.avatar')?.getAttribute('data-reaccion')).toBe(
+      'golpe',
+    )
+    expect(ana.querySelector('.avatar')?.getAttribute('data-aspecto')).toBe(
+      'tirita',
+    )
+    expect(ana.querySelector('.avatar__aspecto--tirita')).not.toBeNull()
+    expect(ana.querySelector('.avatar__palo')).not.toBeNull()
+    expect(ana.querySelector('.avatar__impacto')).not.toBeNull()
+    expect(ana.querySelector('.avatar__reaccion--golpe')).not.toBeNull()
+    expect(ana.getAttribute('data-consenso')).toBe('alto')
+    expect(ana.querySelector('.podio__reaccion')?.textContent).toBe(
+      'Recibe un palazo.',
+    )
+
+    const bruno = filas[1]!
+    expect(bruno.querySelector('.avatar')?.getAttribute('data-reaccion')).toBe(
+      'carino',
+    )
+    expect(bruno.querySelectorAll('.avatar__corazon')).toHaveLength(3)
+    expect(bruno.getAttribute('data-consenso')).toBeNull()
+    expect(bruno.querySelector('.podio__reaccion')?.textContent).toBe(
+      'Recibe una muestra de cariño.',
+    )
+
+    const carla = filas[2]!
+    expect(carla.querySelector('.avatar')?.getAttribute('data-reaccion')).toBeNull()
+    expect(carla.querySelector('.avatar__reaccion')).toBeNull()
+    expect(carla.querySelector('.podio__reaccion')).toBeNull()
+    expect(carla.textContent).toBe('Carla10 %')
+
+    for (const fila of filas) {
+      const avatar = fila.querySelector('.avatar')
+      expect(avatar?.getAttribute('aria-hidden')).toBe('true')
+    }
+    for (const fila of filas.slice(0, 2)) {
+      expect(fila.querySelector('.podio__reaccion')?.className).toContain(
+        'solo-lectores',
+      )
+    }
+    expect(container.textContent).not.toMatch(
+      /daño|crítico|critico|nivel|medidor|barra|puntos? de/i,
+    )
+    for (const descripcion of container.querySelectorAll('.podio__reaccion')) {
+      expect(descripcion.textContent).not.toMatch(/[0-9%]/)
+    }
+    expect(
+      container.querySelectorAll(
+        'meter, progress, output, [role="progressbar"]',
+      ),
+    ).toHaveLength(0)
+    expect(container.querySelector('.podio')?.getAttribute('data-revelar')).toBe(
+      'true',
+    )
+  })
+
+  it('con empate reaccionan todos los líderes visibles y conserva porcentajes iguales', () => {
+    const entradas = [
+      {
+        nombre: 'Ana',
+        avatar: 'gato',
+        porcentaje: 50,
+        aspecto: 'vendas' as const,
+        reaccion: 'palazo' as const,
+      },
+      {
+        nombre: 'Bruno',
+        avatar: 'oso',
+        porcentaje: 50,
+        aspecto: 'ojo_morado' as const,
+        reaccion: 'palazo' as const,
+      },
+      {
+        nombre: 'Carla',
+        avatar: 'tortuga',
+        porcentaje: 25,
+        aspecto: 'feliz' as const,
+        reaccion: 'ninguna' as const,
+      },
+    ]
+    const { container } = render(
+      <Podio pregunta={pregunta} animar rondaId="r-8" entradas={entradas} />,
+    )
+    const filas = Array.from(container.querySelectorAll('.podio__entrada'))
+    expect(
+      filas.map((fila) =>
+        fila.querySelector('.avatar')?.getAttribute('data-reaccion'),
+      ),
+    ).toEqual(['golpe', 'golpe', null])
+    expect(
+      filas.map((fila) => fila.querySelector('.avatar')?.getAttribute('data-aspecto')),
+    ).toEqual(['vendas', 'ojo_morado', 'feliz'])
+    expect(
+      filas.map((fila) => fila.getAttribute('data-nivel')),
+    ).toEqual(['0', '0', '1'])
+    expect(
+      filas.map((fila) => fila.querySelector('.podio__porcentaje')?.textContent),
+    ).toEqual(['50 %', '50 %', '25 %'])
+    expect(
+      filas.slice(0, 2).map((fila) => fila.querySelector('.podio__reaccion')?.textContent),
+    ).toEqual(['Recibe un palazo.', 'Recibe un palazo.'])
+  })
+
+  it('sin reacción o sin votos conserva la revelación habitual y el estado vacío', () => {
+    const { container, rerender } = render(
+      <Podio
+        pregunta={pregunta}
+        animar
+        rondaId="r-9"
+        entradas={[
+          {
+            nombre: 'Ana',
+            avatar: 'gato',
+            porcentaje: 100,
+            aspecto: 'tirita',
+            reaccion: 'ninguna',
+          },
+        ]}
+      />,
+    )
+    expect(container.querySelector('.avatar')?.getAttribute('data-reaccion')).toBeNull()
+    expect(container.querySelector('.avatar__aspecto--tirita')).not.toBeNull()
+    expect(container.querySelector('.podio__reaccion')).toBeNull()
+    expect(container.querySelector('.podio')?.getAttribute('data-revelar')).toBe(
+      'true',
+    )
+
+    rerender(
+      <Podio pregunta={pregunta} animar rondaId="r-10" entradas={[]} />,
+    )
+    expect(container.querySelector('.podio__vacio')?.textContent).toBe(
+      'Nadie votó en esta ronda.',
+    )
+    expect(container.querySelector('.avatar')).toBeNull()
+    expect(container.querySelector('.podio__reaccion')).toBeNull()
+    expect(container.querySelector('.podio')?.getAttribute('data-revelar')).toBeNull()
+    expect(container.textContent).not.toContain('%')
+  })
+
+  it('al reconectar conserva aspecto y descripción sin repetir la reacción, y la repite solo en otra ronda', () => {
+    const entradas = [
+      {
+        nombre: 'Ana',
+        avatar: 'gato',
+        porcentaje: 75,
+        aspecto: 'tirita' as const,
+        reaccion: 'palazo' as const,
+      },
+      {
+        nombre: 'Bruno',
+        avatar: 'oso',
+        porcentaje: 25,
+        aspecto: 'feliz' as const,
+        reaccion: 'ninguna' as const,
+      },
+    ]
+    const { container, rerender } = render(
+      <Podio pregunta={pregunta} animar rondaId="r-11" entradas={entradas} />,
+    )
+    const reaccion = container.querySelector('.avatar__reaccion--golpe')
+    expect(reaccion).not.toBeNull()
+
+    rerender(
+      <Podio pregunta={pregunta} animar rondaId="r-11" entradas={entradas} />,
+    )
+    expect(container.querySelector('.avatar__reaccion--golpe')).toBe(reaccion)
+
+    rerender(
+      <Podio pregunta={pregunta} animar={false} rondaId="r-11" entradas={entradas} />,
+    )
+    expect(container.querySelector('.avatar')?.getAttribute('data-reaccion')).toBeNull()
+    expect(container.querySelector('.avatar')?.getAttribute('data-aspecto')).toBe(
+      'tirita',
+    )
+    expect(container.querySelector('.avatar__aspecto--tirita')).not.toBeNull()
+    expect(container.querySelector('.podio__reaccion')?.textContent).toBe(
+      'Recibe un palazo.',
+    )
+
+    rerender(
+      <Podio pregunta={pregunta} animar rondaId="r-12" entradas={entradas} />,
+    )
+    expect(container.querySelector('.avatar__reaccion--golpe')).not.toBe(reaccion)
   })
 })

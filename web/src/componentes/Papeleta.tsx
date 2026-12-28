@@ -95,6 +95,7 @@ export function Papeleta({
               <Avatar
                 avatar={candidato.avatar}
                 nombre={candidato.nombre}
+                aspecto={candidato.aspecto}
                 tamano="normal"
               />
               <span className="papeleta__nombre">
@@ -138,7 +139,11 @@ export function ListaCandidatosPasiva({
     >
       {candidatos.map((candidato) => (
         <li key={candidato.id} className="candidatos-pasivos__elemento">
-          <Avatar avatar={candidato.avatar} nombre={candidato.nombre} />
+          <Avatar
+            avatar={candidato.avatar}
+            nombre={candidato.nombre}
+            aspecto={candidato.aspecto}
+          />
           <span className="candidatos-pasivos__nombre">
             {candidato.nombre}
             {propioId === candidato.id && (

@@ -1071,6 +1071,292 @@ describe('revelación del podio', () => {
   })
 })
 
+function resultadoPodio(
+  podio: NonNullable<Snapshot['resultado']>['podio'],
+  rondaId = 'r-1',
+): Snapshot {
+  const snapshot = hostTurno(
+    { siguiente: true, finalizar: true },
+    {
+      fase: 'resultado',
+      ronda: null,
+      plazo: null,
+      progreso: null,
+      pausa: { activa: false, desde: null },
+      resultado: {
+        ronda_id: rondaId,
+        pregunta: '¿Quién se lleva la última galleta?',
+        podio,
+      },
+    },
+  )
+  snapshot.tu.voto = null
+  return snapshot
+}
+
+describe('reacciones del podio y aspecto persistente', () => {
+  it('al revelar un resultado en vivo solo reaccionan los líderes, una vez y sin adelantarse', () => {
+    const turno = hostTurno()
+    const resultado = resultadoPodio([
+      {
+        nombre: 'Ana',
+        avatar: 'gato',
+        porcentaje: 60,
+        aspecto: 'tirita',
+        reaccion: 'palazo',
+      },
+      {
+        nombre: 'Bruno',
+        avatar: 'oso',
+        porcentaje: 20,
+        aspecto: 'feliz',
+        reaccion: 'ninguna',
+      },
+      {
+        nombre: 'Carla',
+        avatar: 'tortuga',
+        porcentaje: 20,
+        aspecto: 'feliz',
+        reaccion: 'ninguna',
+      },
+    ])
+    const vista = render(<VistaSesion {...props(turno)} />)
+    expect(document.querySelector('[data-reaccion]')).toBeNull()
+    expect(screen.queryByText(/palazo|cariño/i)).toBeNull()
+
+    vista.rerender(<VistaSesion {...props(resultado)} />)
+    const podio = screen.getByRole('region', { name: 'Podio' })
+    expect(podio.getAttribute('data-revelar')).toBe('true')
+    const filas = within(podio).getAllByRole('listitem')
+    expect(
+      filas.map((fila) =>
+        fila.querySelector('.avatar')?.getAttribute('data-reaccion'),
+      ),
+    ).toEqual(['golpe', null, null])
+    expect(
+      filas.map((fila) =>
+        fila.querySelector('.avatar')?.getAttribute('data-aspecto'),
+      ),
+    ).toEqual(['tirita', 'feliz', 'feliz'])
+    expect(
+      filas.map((fila) => fila.querySelector('.podio__porcentaje')?.textContent),
+    ).toEqual(['60 %', '20 %', '20 %'])
+    expect(filas[0]!.querySelector('.podio__reaccion')?.textContent).toBe(
+      'Recibe un palazo.',
+    )
+    expect(
+      filas.slice(1).map((fila) => fila.querySelector('.podio__reaccion')),
+    ).toEqual([null, null])
+    const reaccionEnVivo = filas[0]!.querySelector('.avatar__reaccion--golpe')
+    expect(reaccionEnVivo).not.toBeNull()
+
+    // Otro snapshot de la misma ronda no reinicia la reacción.
+    const actualizado = clonar(resultado)
+    actualizado.revision += 1
+    vista.rerender(<VistaSesion {...props(actualizado)} />)
+    expect(
+      screen
+        .getByRole('region', { name: 'Podio' })
+        .querySelector('.avatar__reaccion--golpe'),
+    ).toBe(reaccionEnVivo)
+
+    // Un corte y la reconexión conservan aspecto y descripción, sin repetir el golpe.
+    vista.rerender(
+      <VistaSesion {...props(actualizado)} estado="desconectado" />,
+    )
+    expect(
+      document.querySelector('.podio')?.hasAttribute('data-revelar'),
+    ).toBe(false)
+    vista.rerender(<VistaSesion {...props(actualizado)} estado="conectado" />)
+    const reconectado = screen.getByRole('region', { name: 'Podio' })
+    expect(reconectado.hasAttribute('data-revelar')).toBe(false)
+    expect(
+      reconectado.querySelector('.avatar')?.getAttribute('data-reaccion'),
+    ).toBeNull()
+    expect(
+      reconectado.querySelector('.avatar')?.getAttribute('data-aspecto'),
+    ).toBe('tirita')
+    expect(reconectado.querySelector('.avatar__aspecto--tirita')).not.toBeNull()
+    expect(
+      reconectado.querySelector('.podio__reaccion')?.textContent,
+    ).toBe('Recibe un palazo.')
+  })
+
+  it('en cariño con el ego al máximo reaccionan todos los líderes empatados sin heridas', () => {
+    const turno = hostTurno()
+    const resultado = resultadoPodio([
+      {
+        nombre: 'Ana',
+        avatar: 'gato',
+        porcentaje: 50,
+        aspecto: 'feliz',
+        reaccion: 'curacion',
+      },
+      {
+        nombre: 'Bruno',
+        avatar: 'oso',
+        porcentaje: 50,
+        aspecto: 'feliz',
+        reaccion: 'curacion',
+      },
+      {
+        nombre: 'Carla',
+        avatar: 'tortuga',
+        porcentaje: 25,
+        aspecto: 'feliz',
+        reaccion: 'ninguna',
+      },
+    ])
+    const vista = render(<VistaSesion {...props(turno)} />)
+    vista.rerender(<VistaSesion {...props(resultado)} />)
+    const podio = screen.getByRole('region', { name: 'Podio' })
+    const filas = within(podio).getAllByRole('listitem')
+    expect(
+      filas.map((fila) =>
+        fila.querySelector('.avatar')?.getAttribute('data-reaccion'),
+      ),
+    ).toEqual(['carino', 'carino', null])
+    for (const fila of filas.slice(0, 2)) {
+      expect(fila.querySelectorAll('.avatar__corazon')).toHaveLength(3)
+      expect(fila.querySelector('.avatar__aspecto')).toBeNull()
+      expect(fila.querySelector('.podio__reaccion')?.textContent).toBe(
+        'Recibe una muestra de cariño.',
+      )
+    }
+    expect(textoAccesible(filas[0]!)).toBe(
+      'Ana 50 % Recibe una muestra de cariño.',
+    )
+    expect(textoAccesible(filas[1]!)).toBe(
+      'Bruno 50 % Recibe una muestra de cariño.',
+    )
+    for (const descripcion of podio.querySelectorAll('.podio__reaccion')) {
+      expect(descripcion.textContent).not.toMatch(/[0-9%]|daño|nivel|crítico/i)
+    }
+    expect(podio.querySelectorAll('meter, progress, output')).toHaveLength(0)
+  })
+
+  it('con cero votos no hay reacción ni porcentajes y se conserva el estado vacío', () => {
+    const turno = hostTurno()
+    const vacio = resultadoPodio([])
+    const vista = render(<VistaSesion {...props(turno)} />)
+    vista.rerender(<VistaSesion {...props(vacio)} />)
+    const podio = screen.getByRole('region', { name: 'Podio' })
+    expect(within(podio).getByText('Nadie votó en esta ronda.')).toBeTruthy()
+    expect(podio.querySelector('.avatar')).toBeNull()
+    expect(podio.querySelector('.podio__reaccion')).toBeNull()
+    expect(podio.hasAttribute('data-revelar')).toBe(false)
+    expect(podio.textContent).not.toContain('%')
+  })
+
+  it('un resultado restaurado al recargar muestra aspecto y descripción sin repetir la reacción', () => {
+    const resultado = resultadoPodio([
+      {
+        nombre: 'Ana',
+        avatar: 'gato',
+        porcentaje: 100,
+        aspecto: 'feliz',
+        reaccion: 'curacion',
+      },
+    ])
+    const vista = render(<VistaSesion {...props(resultado)} />)
+    const podio = screen.getByRole('region', { name: 'Podio' })
+    expect(podio.hasAttribute('data-revelar')).toBe(false)
+    expect(podio.querySelector('.avatar')?.getAttribute('data-reaccion')).toBeNull()
+    expect(podio.querySelector('.avatar')?.getAttribute('data-aspecto')).toBe(
+      'feliz',
+    )
+    expect(podio.querySelector('.podio__reaccion')?.textContent).toBe(
+      'Recibe una muestra de cariño.',
+    )
+    expect(textoAccesible(podio)).toBe(
+      '¿Quién se lleva la última galleta? Ana 100 % Recibe una muestra de cariño.',
+    )
+    vista.unmount()
+  })
+
+  it('los avatares conservan el aspecto resultante en lobby, turno, TV y clasificación final', () => {
+    const lobby = lobbyAnfitrion(true)
+    lobby.lobby = {
+      jugadores: (lobby.lobby?.jugadores ?? []).map((jugador, indice) => ({
+        ...jugador,
+        aspecto:
+          indice === 0 ? ('vendas' as const) : indice === 1 ? ('tirita' as const) : jugador.aspecto,
+      })),
+    }
+    const vistaLobby = render(<VistaSesion {...props(lobby)} />)
+    const avataresLobby = Array.from(
+      document.querySelectorAll('.lista__elemento .avatar'),
+    )
+    expect(avataresLobby[0]?.getAttribute('data-aspecto')).toBe('vendas')
+    expect(avataresLobby[0]?.querySelector('.avatar__aspecto--vendas')).not.toBeNull()
+    expect(avataresLobby[1]?.getAttribute('data-aspecto')).toBe('tirita')
+    vistaLobby.unmount()
+
+    const turno = hostTurno()
+    turno.tu.jugador = {
+      ...(turno.tu.jugador ?? { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro' }),
+      aspecto: 'alma',
+    }
+    turno.ronda = {
+      ...(turno.ronda ?? { id: 'r-1', numero: 1, pregunta: '', candidatos: [] }),
+      candidatos: (turno.ronda?.candidatos ?? []).map((candidato, indice) => ({
+        ...candidato,
+        aspecto:
+          indice === 0 ? ('ojo_morado' as const) : candidato.aspecto,
+      })),
+    }
+    const vistaTurno = render(<VistaSesion {...props(turno)} />)
+    expect(
+      document
+        .querySelector('.perfil-propio .avatar')
+        ?.getAttribute('data-aspecto'),
+    ).toBe('alma')
+    expect(
+      document
+        .querySelector('.papeleta__candidato .avatar')
+        ?.getAttribute('data-aspecto'),
+    ).toBe('ojo_morado')
+    expect(
+      document.querySelector('.papeleta__candidato .avatar__aspecto--ojo_morado'),
+    ).not.toBeNull()
+    vistaTurno.unmount()
+
+    const tv = turnoObservador()
+    tv.ronda = {
+      ...(tv.ronda ?? { id: 'r-1', numero: 1, pregunta: '', candidatos: [] }),
+      candidatos: (tv.ronda?.candidatos ?? []).map((candidato) => ({
+        ...candidato,
+        aspecto: 'vendas' as const,
+      })),
+    }
+    const vistaTv = render(<VistaSesion {...props(tv)} />)
+    expect(
+      document
+        .querySelector('.candidatos-pasivos .avatar')
+        ?.getAttribute('data-aspecto'),
+    ).toBe('vendas')
+    expect(
+      document.querySelector('.candidatos-pasivos .avatar__aspecto--vendas'),
+    ).not.toBeNull()
+    vistaTv.unmount()
+
+    const final = finalConRol('jugador', [
+      { posicion: 1, nombre: 'Ana', avatar: 'gato', aspecto: 'tirita', aciertos: 2 },
+      { posicion: 2, nombre: 'Bruno', avatar: 'oso', aspecto: 'vendas', aciertos: 1 },
+    ])
+    render(<VistaSesion {...props(final)} />)
+    const avataresFinal = Array.from(
+      document.querySelectorAll('.clasificacion-final__avatar'),
+    )
+    expect(
+      avataresFinal.map((avatar) => avatar.getAttribute('data-aspecto')),
+    ).toEqual(['tirita', 'vendas'])
+    expect(
+      document.querySelector('.clasificacion-final__avatar .avatar__aspecto--vendas'),
+    ).not.toBeNull()
+  })
+})
+
 describe('clasificación final y salida', () => {
   it('declara ganadores empatados y pinta la clasificación completa en el orden recibido', () => {
     render(<VistaSesion {...props(finalConRol('anfitrion_jugador'))} />)

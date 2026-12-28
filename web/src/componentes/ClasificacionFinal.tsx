@@ -67,6 +67,7 @@ export function ClasificacionFinal({
                 <Avatar
                   avatar={entrada.avatar}
                   nombre={entrada.nombre}
+                  aspecto={entrada.aspecto}
                   className="clasificacion-final__avatar"
                 />
                 <span className="clasificacion-final__nombre">
