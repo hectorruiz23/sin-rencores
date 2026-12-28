@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "caso": "alta",
+  "descripcion": "Alta de un jugador invitado en el lobby mediante POST /api/salas/{pin}/jugadores. La respuesta entrega la credencial privada de esa sesión únicamente a ese dispositivo y el snapshot inicial de su rol. El PIN y la URL pública no contienen la credencial.",
+  "entrada": {
+    "transporte": "http",
+    "metodo": "POST",
+    "ruta": "/api/salas/K7M2QX/jugadores",
+    "cuerpo": {
+      "nombre": "Carlos",
+      "avatar": "gato"
+    }
+  },
+  "salida": {
+    "estado": 201,
+    "cuerpo": {
+      "credencial": "sr_ejemplo_ficticio_alta_carlos_000000000000000000",
+      "snapshot": {
+        "tipo": "snapshot",
+        "revision": 5,
+        "hora_servidor": "2026-11-18T18:00:00.000Z",
+        "fase": "lobby",
+        "sala": {
+          "pin": "K7M2QX",
+          "modalidad": "anfitrion_jugador",
+          "temporizador_s": 30,
+          "url_publica": "/j/K7M2QX"
+        },
+        "plazo": null,
+        "pausa": {
+          "activa": false,
+          "desde": null
+        },
+        "lobby": {
+          "jugadores": [
+            {
+              "id": "j-hector",
+              "nombre": "Héctor",
+              "avatar": "zorro",
+              "anfitrion": true
+            },
+            {
+              "id": "j-maria",
+              "nombre": "María",
+              "avatar": "lechuza",
+              "anfitrion": false
+            },
+            {
+              "id": "j-pablo",
+              "nombre": "Pablo",
+              "avatar": "oso",
+              "anfitrion": false
+            },
+            {
+              "id": "j-laura",
+              "nombre": "Laura",
+              "avatar": "tortuga",
+              "anfitrion": false
+            },
+            {
+              "id": "j-carlos",
+              "nombre": "Carlos",
+              "avatar": "gato",
+              "anfitrion": false
+            }
+          ]
+        },
+        "ronda": null,
+        "resultado": null,
+        "clasificacion": null,
+        "tu": {
+          "rol": "jugador",
+          "jugador": {
+            "id": "j-carlos",
+            "nombre": "Carlos",
+            "avatar": "gato"
+          },
+          "voto": null,
+          "puede_votar": false,
+          "puede_aportar": true,
+          "controles": null
+        }
+      }
+    }
+  }
+}

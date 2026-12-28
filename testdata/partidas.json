@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "descripcion": "Ejemplos compartidos de rondas cerradas de Sin Rencores, legibles desde Go y TypeScript. Cada partida fija el orden de entrada en jugadores; votos contiene solo los votos emitidos (quien no aparece se abstiene). esperado resume el resultado calculado: total de votos válidos, abstenciones en orden de entrada, podio (como máximo 3 candidatos con al menos un voto, ordenados por votos descendentes y, en empate, por orden de entrada; porcentaje entero redondeado) y puntos alineados con jugadores (1 por votar a un candidato del conjunto ganador, que incluye los empates en cabeza; 0 en otro caso). El recuento de votos del podio es dato de prueba para verificar porcentajes y desempates; el podio público del juego solo muestra pregunta, nombres, avatares y porcentajes.",
+  "partidas": [
+    {
+      "id": "ejemplo_base",
+      "descripcion": "Caso canónico de cinco jugadores: votos María, María, Héctor, María y Pablo en orden Héctor, María, Pablo, Laura y Carlos. María gana con 3 de 5 votos; sus tres votantes suman un punto.",
+      "pregunta": "¿Quién es más probable que organice el plan del fin de semana?",
+      "jugadores": ["Héctor", "María", "Pablo", "Laura", "Carlos"],
+      "votos": [
+        {"votante": "Héctor", "candidato": "María"},
+        {"votante": "María", "candidato": "María"},
+        {"votante": "Pablo", "candidato": "Héctor"},
+        {"votante": "Laura", "candidato": "María"},
+        {"votante": "Carlos", "candidato": "Pablo"}
+      ],
+      "esperado": {
+        "total_votos": 5,
+        "abstenciones": [],
+        "podio": [
+          {"nombre": "María", "votos": 3, "porcentaje": 60},
+          {"nombre": "Héctor", "votos": 1, "porcentaje": 20},
+          {"nombre": "Pablo", "votos": 1, "porcentaje": 20}
+        ],
+        "puntos": [1, 1, 0, 1, 0]
+      }
+    },
+    {
+      "id": "empate_primero",
+      "descripcion": "Empate en cabeza entre María y Pablo con 2 votos cada uno sobre 5. Ambos son ganadores: los votantes de cualquiera de los dos suman un punto. El podio muestra primero a María por orden de entrada.",
+      "pregunta": "¿Quién llegaría primero a una quedada?",
+      "jugadores": ["Héctor", "María", "Pablo", "Laura", "Carlos"],
+      "votos": [
+        {"votante": "Héctor", "candidato": "María"},
+        {"votante": "María", "candidato": "Pablo"},
+        {"votante": "Pablo", "candidato": "María"},
+        {"votante": "Laura", "candidato": "Pablo"},
+        {"votante": "Carlos", "candidato": "Héctor"}
+      ],
+      "esperado": {
+        "total_votos": 5,
+        "abstenciones": [],
+        "podio": [
+          {"nombre": "María", "votos": 2, "porcentaje": 40},
+          {"nombre": "Pablo", "votos": 2, "porcentaje": 40},
+          {"nombre": "Héctor", "votos": 1, "porcentaje": 20}
+        ],
+        "puntos": [1, 1, 1, 1, 0]
+      }
+    },
+    {
+      "id": "empate_al_corte",
+      "descripcion": "Doce votos con reparto 4/3/2/2/1. Carla y Diego empatan a 2 votos en el corte del tercer puesto del podio; el desempate de visualización por orden de entrada deja fuera a Diego. Los puntos solo dependen del ganador en cabeza (Ana), no del corte.",
+      "pregunta": "¿Quién tiene más posibilidades de ganar un concurso de karaoke?",
+      "jugadores": ["Ana", "Bruno", "Carla", "Diego", "Elena", "Félix", "Gema", "Hugo", "Irene", "Jon", "Kira", "Luis"],
+      "votos": [
+        {"votante": "Ana", "candidato": "Ana"},
+        {"votante": "Bruno", "candidato": "Ana"},
+        {"votante": "Carla", "candidato": "Ana"},
+        {"votante": "Diego", "candidato": "Ana"},
+        {"votante": "Elena", "candidato": "Bruno"},
+        {"votante": "Félix", "candidato": "Bruno"},
+        {"votante": "Gema", "candidato": "Bruno"},
+        {"votante": "Hugo", "candidato": "Carla"},
+        {"votante": "Irene", "candidato": "Carla"},
+        {"votante": "Jon", "candidato": "Diego"},
+        {"votante": "Kira", "candidato": "Diego"},
+        {"votante": "Luis", "candidato": "Elena"}
+      ],
+      "esperado": {
+        "total_votos": 12,
+        "abstenciones": [],
+        "podio": [
+          {"nombre": "Ana", "votos": 4, "porcentaje": 33},
+          {"nombre": "Bruno", "votos": 3, "porcentaje": 25},
+          {"nombre": "Carla", "votos": 2, "porcentaje": 17}
+        ],
+        "puntos": [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    },
+    {
+      "id": "abstencion",
+      "descripcion": "Laura y Carlos no emiten voto: cuentan como abstenciones, no suman al denominador de porcentajes y reciben 0 puntos. Solo hay dos candidatos con votos, así que el podio tiene dos entradas.",
+      "pregunta": "¿Quién es más probable que se quede sin batería?",
+      "jugadores": ["Héctor", "María", "Pablo", "Laura", "Carlos"],
+      "votos": [
+        {"votante": "Héctor", "candidato": "María"},
+        {"votante": "María", "candidato": "Pablo"},
+        {"votante": "Pablo", "candidato": "María"}
+      ],
+      "esperado": {
+        "total_votos": 3,
+        "abstenciones": ["Laura", "Carlos"],
+        "podio": [
+          {"nombre": "María", "votos": 2, "porcentaje": 67},
+          {"nombre": "Pablo", "votos": 1, "porcentaje": 33}
+        ],
+        "puntos": [1, 0, 1, 0, 0]
+      }
+    },
+    {
+      "id": "cero_votos",
+      "descripcion": "Nadie emite voto antes del cierre. No hay ganador, no se reparten puntos, todas las personas son abstenciones y el podio queda vacío sin dividir entre cero.",
+      "pregunta": "¿Quién cocinaría mejor para todo el grupo?",
+      "jugadores": ["Héctor", "María", "Pablo", "Laura", "Carlos"],
+      "votos": [],
+      "esperado": {
+        "total_votos": 0,
+        "abstenciones": ["Héctor", "María", "Pablo", "Laura", "Carlos"],
+        "podio": [],
+        "puntos": [0, 0, 0, 0, 0]
+      }
+    },
+    {
+      "id": "unanimidad",
+      "descripcion": "Los cuatro jugadores votan a Carla: 100 % y un punto para cada votante. La propia Carla también suma porque su autovoto acierta.",
+      "pregunta": "¿Quién siempre llega tarde?",
+      "jugadores": ["Ana", "Bruno", "Carla", "Diego"],
+      "votos": [
+        {"votante": "Ana", "candidato": "Carla"},
+        {"votante": "Bruno", "candidato": "Carla"},
+        {"votante": "Carla", "candidato": "Carla"},
+        {"votante": "Diego", "candidato": "Carla"}
+      ],
+      "esperado": {
+        "total_votos": 4,
+        "abstenciones": [],
+        "podio": [
+          {"nombre": "Carla", "votos": 4, "porcentaje": 100}
+        ],
+        "puntos": [1, 1, 1, 1]
+      }
+    },
+    {
+      "id": "un_voto_por_candidato",
+      "descripcion": "Cada uno de los cinco candidatos recibe un voto: empate múltiple en cabeza al 20 %. El podio solo muestra tres nombres por orden de entrada, pero los cinco votantes acertaron un candidato empatado en cabeza y suman un punto.",
+      "pregunta": "¿Quién es más probable que se ría de su propio chiste?",
+      "jugadores": ["Héctor", "María", "Pablo", "Laura", "Carlos"],
+      "votos": [
+        {"votante": "Héctor", "candidato": "María"},
+        {"votante": "María", "candidato": "Pablo"},
+        {"votante": "Pablo", "candidato": "Laura"},
+        {"votante": "Laura", "candidato": "Carlos"},
+        {"votante": "Carlos", "candidato": "Héctor"}
+      ],
+      "esperado": {
+        "total_votos": 5,
+        "abstenciones": [],
+        "podio": [
+          {"nombre": "Héctor", "votos": 1, "porcentaje": 20},
+          {"nombre": "María", "votos": 1, "porcentaje": 20},
+          {"nombre": "Pablo", "votos": 1, "porcentaje": 20}
+        ],
+        "puntos": [1, 1, 1, 1, 1]
+      }
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "caso": "voto",
+  "descripcion": "Primer voto de Laura en la ronda 1 durante un turno abierto temporizado. El servidor confirma el comando solo a Laura y le envía su snapshot con tu.voto; el snapshot no incluye recuentos, votos ajenos, autores ni la distribución de votos.",
+  "entrada": {
+    "transporte": "ws",
+    "ruta": "/api/salas/K7M2QX/ws",
+    "mensaje": {
+      "tipo": "comando",
+      "id": "cmd-4",
+      "nombre": "votar",
+      "ronda_id": "r-1",
+      "version": 6,
+      "datos": {
+        "candidato_id": "j-maria"
+      }
+    }
+  },
+  "salida": {
+    "mensajes": [
+      {
+        "tipo": "confirmacion",
+        "id": "cmd-4",
+        "comando": "votar",
+        "ronda_id": "r-1",
+        "revision": 7
+      },
+      {
+        "tipo": "snapshot",
+        "revision": 7,
+        "hora_servidor": "2026-11-18T18:00:02.000Z",
+        "fase": "turno_abierto",
+        "sala": {
+          "pin": "K7M2QX",
+          "modalidad": "anfitrion_jugador",
+          "temporizador_s": 30,
+          "url_publica": "/j/K7M2QX"
+        },
+        "plazo": {
+          "tipo": "temporizado",
+          "vence_en": "2026-11-18T18:00:30.000Z",
+          "restante_ms": 28000
+        },
+        "pausa": {
+          "activa": false,
+          "desde": null
+        },
+        "lobby": null,
+        "ronda": {
+          "id": "r-1",
+          "numero": 1,
+          "pregunta": "¿Quién es más probable que organice el plan del fin de semana?",
+          "candidatos": [
+            {
+              "id": "j-hector",
+              "nombre": "Héctor",
+              "avatar": "zorro"
+            },
+            {
+              "id": "j-maria",
+              "nombre": "María",
+              "avatar": "lechuza"
+            },
+            {
+              "id": "j-pablo",
+              "nombre": "Pablo",
+              "avatar": "oso"
+            },
+            {
+              "id": "j-laura",
+              "nombre": "Laura",
+              "avatar": "tortuga"
+            },
+            {
+              "id": "j-carlos",
+              "nombre": "Carlos",
+              "avatar": "gato"
+            }
+          ]
+        },
+        "resultado": null,
+        "clasificacion": null,
+        "tu": {
+          "rol": "jugador",
+          "jugador": {
+            "id": "j-laura",
+            "nombre": "Laura",
+            "avatar": "tortuga"
+          },
+          "voto": {
+            "ronda_id": "r-1",
+            "candidato_id": "j-maria"
+          },
+          "puede_votar": true,
+          "puede_aportar": true,
+          "controles": null
+        }
+      }
+    ]
+  }
+}
