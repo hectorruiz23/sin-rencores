@@ -66,6 +66,22 @@ func (p *Partida) DesconectarSesion(sesionID string) Transicion {
 	return tr
 }
 
+// DesconectarSesionEn aplica una baja con la hora del servidor y pausa
+// automáticamente el turno abierto si cae el anfitrión.
+func (p *Partida) DesconectarSesionEn(ahora time.Time, sesionID string) Transicion {
+	tr := p.estado.DesconectarSesionEn(ahora, sesionID)
+	p.estado = tr.Estado
+	return tr
+}
+
+// ReconectarSesion restaura una sesión desconectada sin duplicar identidad,
+// voto ni puntos.
+func (p *Partida) ReconectarSesion(sesionID string) Transicion {
+	tr := p.estado.ReconectarSesion(sesionID)
+	p.estado = tr.Estado
+	return tr
+}
+
 // CumplirPlazo procesa el aviso de plazo del reloj inyectado y actualiza la
 // partida si la ronda coincide, sigue temporizada y ya venció.
 func (p *Partida) CumplirPlazo(rondaID string, ahora time.Time) Transicion {

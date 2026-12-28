@@ -10,7 +10,7 @@ Este documento fija el contrato de juego de Sin Rencores: roles, fases, cola de 
 - **Jugador invitado**: entra por QR, URL pública o PIN mientras la sala esté activa y haya plaza. Tiene nombre y avatar temporales dentro de la sala, vota y cambia su voto, puede aportar preguntas anónimas y aparece en el podio y en la clasificación final. No puede controlar el flujo.
 - **Observador (TV)**: entra por PIN como sesión de solo lectura. Puede haber varias sesiones observadoras; no tienen identidad de jugador, no ocupan plaza, no votan, no aportan preguntas y no tienen controles. Ven la misma información pública que el resto: lobby, pregunta activa, temporizador y pausa, podio y clasificación final.
 
-Toda acción no permitida para un rol se rechaza en el servidor sin modificar el estado. El anfitrión tampoco obtiene privilegios de lectura sobre datos privados: los permisos de dirección se limitan a los controles de flujo enumerados.
+Toda acción no permitida para un rol se rechaza en el servidor sin modificar el estado. El anfitrión tampoco obtiene privilegios de lectura sobre datos privados: los permisos de dirección se limitan a los controles de flujo enumerados. El rol se fija al nacer la sesión y no cambia al reanudar, reconectar o sustituir una conexión: un observador nunca se convierte en anfitrión ni en jugador.
 
 ## Fases y acciones por rol
 
@@ -47,8 +47,10 @@ Los valores iniciales completos están en [PRODUCT.md](PRODUCT.md#valores-inicia
   - Puede aportar preguntas a la cola desde que entra, sea cual sea la fase activa.
 - **Baja o desconexión**:
   - Un voto ya emitido permanece válido hasta el cierre aunque el jugador se desconecte o salga; no puede retirarse, solo sustituirse por otro voto del mismo jugador mientras siga siendo elegible para votar.
-  - Perder la conexión o salir no elimina los puntos ya ganados. La reconexión con la credencial privada restaura la sesión sin duplicar identidad ni voto. Un jugador que salió o quedó desconectado sigue figurando en la clasificación final con los aciertos que consiguió.
-  - Una ronda ya abierta no se cancela automáticamente por una baja; en una ronda ilimitada el anfitrión puede saltarla para no quedarse bloqueado.
+  - Perder la conexión o salir no elimina los puntos ya ganados. La reconexión con la credencial privada restaura la sesión con la misma identidad, el mismo voto propio y los mismos aciertos, sin duplicar jugador, voto ni puntos; la credencial de un observador sigue siendo de observador. Un jugador que salió o quedó desconectado sigue figurando una sola vez en la clasificación final con los aciertos que consiguió.
+  - Una baja sigue siendo elegible en el turno ya abierto: permanece en los candidatos y votantes congelados de esa ronda y, si se reconecta dentro del turno, puede votar o cambiar su voto. Si cuando se abre la siguiente ronda sigue ausente, queda excluida de sus candidatos y votantes; reconectar después no la incorpora retroactivamente a esa ronda, pero sí a la siguiente. Un alta nueva empieza siempre con 0 aciertos y no recibe puntos retroactivos.
+  - Si cae la conexión del anfitrión durante un turno abierto, el servidor pausa automáticamente la ronda con el tiempo restante congelado; la reconexión no la reanuda sola y exige que el anfitrión envíe `reanudar` manualmente. La pausa conserva los votos y el restante. Si cae otro jugador, la ronda no se cancela automáticamente; en una ronda ilimitada el anfitrión puede saltarla para no quedarse bloqueado.
+  - Una conexión nueva con la misma credencial sustituye a la anterior, que recibe el cierre `4409`; el cierre tardío del socket viejo no expulsa a la nueva ni la desconecta.
 
 ## Cola de preguntas
 
