@@ -436,6 +436,71 @@ func (c *clienteWS) recibirError(codigo string) *errorWS {
 	return sobre.errorInfo
 }
 
+func idCandidato(candidatos []dominio.JugadorSnapshot, nombre string) string {
+	for _, candidato := range candidatos {
+		if candidato.Nombre == nombre {
+			return candidato.ID
+		}
+	}
+	fallar("no se encontró al candidato %q", nombre)
+	return ""
+}
+
+func candidatoPresente(ronda *dominio.RondaSnapshot, id string) bool {
+	if ronda == nil {
+		return false
+	}
+	for _, candidato := range ronda.Candidatos {
+		if candidato.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func abandonarWS(c *clienteWS) {
+	_ = c.conn.CloseNow()
+}
+
+func clienteWSDesdeConexion(conn *websocket.Conn, nombre string) *clienteWS {
+	cliente := &clienteWS{nombre: nombre, conn: conn, eventos: make(chan eventoWS, 256)}
+	go func() {
+		for {
+			_, datos, err := conn.Read(context.Background())
+			if err != nil {
+				cliente.eventos <- eventoWS{err: err}
+				return
+			}
+			cliente.eventos <- eventoWS{datos: datos}
+		}
+	}()
+	return cliente
+}
+
+func probarCredencialInvalidaWS(base, pin, credencial, nombre string) {
+	conn, _, err := dialWS(base, pin, base)
+	exigir(err == nil, "%s: dial WS falló: %v", nombre, err)
+	cliente := clienteWSDesdeConexion(conn, nombre)
+	cliente.enviar(map[string]any{"tipo": "autenticar", "credencial": credencial})
+	fallo := cliente.recibirError("credencial_invalida")
+	exigir(fallo.ID == nil && fallo.Revision == nil && !fallo.Reintentable,
+		"%s: error de credencial inválida inesperado: %+v", nombre, fallo)
+	exigir(cliente.esperarCierre(2*time.Second) == 4401,
+		"%s: la credencial inválida no cerró con 4401", nombre)
+}
+
+func clasificacionIgual(a, b []dominio.ClasificacionSnapshot) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func comando(id, nombre string, rondaID any, version int, datos map[string]any) map[string]any {
 	if datos == nil {
 		datos = map[string]any{}
@@ -706,5 +771,384 @@ func main() {
 	wsHostA.sinMensaje(40 * time.Millisecond)
 	exigir(httpc.reanudar(pinA, hostA.Credencial).Revision == 14, "el frame sobredimensionado alteró la sala")
 
-	fmt.Println("escenario-ws OK: dos salas reales, voto y cambio, confirmación privada, control denegado a observador y jugador, cierre y avance, mensajes JSON agregados sin secretos, origen ajeno 403 y frame gigante 1009")
+	// Sala R (ilimitada): recarga tras votar, idempotencia sin doble voto,
+	// reemplazo de socket con cierre tardío, baja elegible en el turno actual
+	// y ausente en el siguiente, alta nueva a cero, reconexión en resultado.
+	hostR := httpc.crearSala(map[string]any{
+		"modalidad":      "anfitrion_jugador",
+		"temporizador_s": nil,
+		"perfil":         map[string]any{"nombre": "Rosa", "avatar": "zorro"},
+		"preguntas":      map[string]any{"fuente": "propias", "propias": "¿Pregunta uno?\n¿Pregunta dos?"},
+	})
+	pinR := hostR.Snapshot.Sala.Pin
+	gustavoR := httpc.altaJugador(pinR, "Gustavo", "gato")
+	hugoR := httpc.altaJugador(pinR, "Hugo", "oso")
+	ireneR := httpc.altaJugador(pinR, "Irene", "lechuza")
+	obsR := httpc.altaObservador(pinR)
+
+	wsHostR := conectarWS(base, pinR, hostR.Credencial, "R anfitrión")
+	wsGustavoR := conectarWS(base, pinR, gustavoR.Credencial, "R Gustavo")
+	wsHugoR := conectarWS(base, pinR, hugoR.Credencial, "R Hugo")
+	wsIreneR := conectarWS(base, pinR, ireneR.Credencial, "R Irene")
+	wsObsR := conectarWS(base, pinR, obsR.Credencial, "R observador")
+	revR := 5
+	inicialR := wsHostR.recibirSnapshot(revR)
+	exigir(inicialR.Fase == dominio.FaseLobby && len(inicialR.Lobby.Jugadores) == 4,
+		"R: lobby inicial inesperado: %+v", inicialR)
+	for _, c := range []*clienteWS{wsGustavoR, wsHugoR, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+
+	wsHostR.enviar(comando("r-iniciar", "iniciar_partida", nil, revR, nil))
+	wsHostR.recibirConfirmacion("r-iniciar", "iniciar_partida", revR+1)
+	rondaR := wsHostR.recibirSnapshot(revR + 1)
+	revR++
+	exigir(rondaR.Fase == dominio.FaseTurnoAbierto && rondaR.Ronda != nil && len(rondaR.Ronda.Candidatos) == 4,
+		"R: ronda 1 inesperada: %+v", rondaR)
+	for _, c := range []*clienteWS{wsGustavoR, wsHugoR, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+	rosaID := idCandidato(rondaR.Ronda.Candidatos, "Rosa")
+	gustavoID := idCandidato(rondaR.Ronda.Candidatos, "Gustavo")
+	hugoID := idCandidato(rondaR.Ronda.Candidatos, "Hugo")
+
+	// Gustavo vota y después se corta la conexión (recarga del móvil).
+	versionVotoGustavo := revR
+	wsGustavoR.enviar(comando("r-gustavo-voto", "votar", "r-1", revR, map[string]any{"candidato_id": rosaID}))
+	wsGustavoR.recibirConfirmacion("r-gustavo-voto", "votar", revR+1)
+	snapVotoR := wsGustavoR.recibirSnapshot(revR + 1)
+	revR++
+	exigir(snapVotoR.Tu.Voto != nil && snapVotoR.Tu.Voto.CandidatoID == rosaID, "R: Gustavo no ve su voto")
+	for _, c := range []*clienteWS{wsHostR, wsHugoR, wsIreneR, wsObsR} {
+		snap := c.recibirSnapshot(revR)
+		exigir(snap.Tu.Voto == nil && !bytes.Contains(c.ultimoCrudo, []byte(`"candidato_id"`)),
+			"%s: recibió el voto ajeno de Gustavo", c.nombre)
+	}
+
+	abandonarWS(wsGustavoR)
+	for _, c := range []*clienteWS{wsHostR, wsHugoR, wsIreneR, wsObsR} {
+		snap := c.recibirSnapshot(revR + 1)
+		exigir(snap.Fase == dominio.FaseTurnoAbierto && snap.Ronda != nil && snap.Ronda.ID == "r-1",
+			"R: la caída de un jugador no debe pausar la ronda: %s", c.nombre)
+	}
+	revR++
+
+	// Recarga vía HTTP con la misma credencial: misma identidad, mismo voto,
+	// ninguna credencial nueva y ninguna alta duplicada.
+	snapRecargaR := httpc.reanudar(pinR, gustavoR.Credencial)
+	exigir(snapRecargaR.Revision == revR+1, "R: revisión tras recarga = %d, esperaba %d", snapRecargaR.Revision, revR+1)
+	revR++
+	exigir(snapRecargaR.Fase == dominio.FaseTurnoAbierto &&
+		snapRecargaR.Tu.Jugador != nil && snapRecargaR.Tu.Jugador.ID == gustavoID &&
+		snapRecargaR.Tu.Voto != nil && snapRecargaR.Tu.Voto.CandidatoID == rosaID &&
+		snapRecargaR.Tu.PuedeVotar, "R: la recarga no conservó identidad/voto/elegibilidad: %+v", snapRecargaR.Tu)
+	for _, c := range []*clienteWS{wsHostR, wsHugoR, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+	wsGustavoR2 := conectarWS(base, pinR, gustavoR.Credencial, "R Gustavo recargado")
+	snapGustavoR2 := wsGustavoR2.recibirSnapshot(revR)
+	exigir(snapGustavoR2.Tu.Jugador != nil && snapGustavoR2.Tu.Jugador.ID == gustavoID &&
+		snapGustavoR2.Tu.Voto != nil && snapGustavoR2.Tu.Voto.CandidatoID == rosaID,
+		"R: la nueva conexión de Gustavo no conservó su vista")
+
+	// Reintento idempotente del mismo comando tras la recarga y voto duplicado
+	// con id nuevo: no hay doble voto ni revisión nueva.
+	wsGustavoR2.enviar(comando("r-gustavo-voto", "votar", "r-1", versionVotoGustavo, map[string]any{"candidato_id": rosaID}))
+	wsGustavoR2.recibirConfirmacion("r-gustavo-voto", "votar", versionVotoGustavo+1)
+	wsGustavoR2.enviar(comando("r-gustavo-duplicado", "votar", "r-1", revR, map[string]any{"candidato_id": rosaID}))
+	falloDuplicado := wsGustavoR2.recibirError("ya_voto")
+	exigir(falloDuplicado.Revision != nil && *falloDuplicado.Revision == revR,
+		"R: el voto duplicado no debería cambiar la revisión: %+v", falloDuplicado)
+	wsHostR.sinMensaje(80 * time.Millisecond)
+
+	// Reemplazo de la conexión del anfitrión: el socket viejo cierra con 4409 y
+	// su cierre tardío no expulsa a la nueva ni pausa la sala.
+	wsHostR2 := conectarWS(base, pinR, hostR.Credencial, "R anfitrión reemplazo")
+	exigir(wsHostR.esperarCierre(2*time.Second) == 4409, "R: el socket viejo del host no cerró con 4409")
+	snapHostR2 := wsHostR2.recibirSnapshot(revR)
+	exigir(snapHostR2.Tu.Rol == dominio.RolAnfitrionJugador && snapHostR2.Fase == dominio.FaseTurnoAbierto,
+		"R: la conexión nueva del host no recibió la vista vigente")
+	time.Sleep(100 * time.Millisecond)
+	wsObsR.sinMensaje(120 * time.Millisecond)
+	wsHostR2.enviar(comando("r-aporte", "aportar_pregunta", nil, revR, map[string]any{"texto": "¿Pregunta aportada?"}))
+	wsHostR2.recibirConfirmacion("r-aporte", "aportar_pregunta", revR+1)
+	exigir(wsHostR2.recibirSnapshot(revR+1).Fase == dominio.FaseTurnoAbierto, "R: el host nuevo no pudo actuar")
+	revR++
+	for _, c := range []*clienteWS{wsGustavoR2, wsHugoR, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+
+	// Una baja sigue en los candidatos congelados del turno actual; al
+	// reconectar puede votar y, si vuelve a caer, queda fuera del siguiente.
+	abandonarWS(wsHugoR)
+	snapHugoCaido := wsHostR2.recibirSnapshot(revR + 1)
+	exigir(snapHugoCaido.Fase == dominio.FaseTurnoAbierto && candidatoPresente(snapHugoCaido.Ronda, hugoID),
+		"R: la baja de Hugo debe seguir elegible en el turno actual")
+	for _, c := range []*clienteWS{wsGustavoR2, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR + 1)
+	}
+	revR++
+	wsHugoR2 := conectarWS(base, pinR, hugoR.Credencial, "R Hugo vuelve")
+	snapHugoVuelve := wsHugoR2.recibirSnapshot(revR + 1)
+	exigir(snapHugoVuelve.Tu.Jugador != nil && snapHugoVuelve.Tu.Jugador.ID == hugoID &&
+		snapHugoVuelve.Tu.PuedeVotar && candidatoPresente(snapHugoVuelve.Ronda, hugoID),
+		"R: Hugo reconectado en el turno actual debe seguir siendo elegible")
+	revR++
+	for _, c := range []*clienteWS{wsHostR2, wsGustavoR2, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+	wsHugoR2.enviar(comando("r-hugo-voto", "votar", "r-1", revR, map[string]any{"candidato_id": rosaID}))
+	wsHugoR2.recibirConfirmacion("r-hugo-voto", "votar", revR+1)
+	exigir(wsHugoR2.recibirSnapshot(revR+1).Tu.Voto.CandidatoID == rosaID, "R: Hugo no ve su voto")
+	revR++
+	for _, c := range []*clienteWS{wsHostR2, wsGustavoR2, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+	abandonarWS(wsHugoR2)
+	snapHugoAusente := wsHostR2.recibirSnapshot(revR + 1)
+	exigir(snapHugoAusente.Fase == dominio.FaseTurnoAbierto && candidatoPresente(snapHugoAusente.Ronda, hugoID),
+		"R: Hugo ausente sigue en la ronda que ya estaba abierta")
+	for _, c := range []*clienteWS{wsGustavoR2, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR + 1)
+	}
+	revR++
+
+	// Cierre manual: el voto de Hugo, ausente, cuenta; el podio no se duplica.
+	wsHostR2.enviar(comando("r-cierre", "cerrar_ronda", "r-1", revR, nil))
+	wsHostR2.recibirConfirmacion("r-cierre", "cerrar_ronda", revR+1)
+	resultadoR := wsHostR2.recibirSnapshot(revR + 1)
+	revR++
+	exigir(resultadoR.Fase == dominio.FaseResultado && resultadoR.Resultado != nil &&
+		len(resultadoR.Resultado.Podio) == 1 && resultadoR.Resultado.Podio[0].Nombre == "Rosa" &&
+		resultadoR.Resultado.Podio[0].Porcentaje == 100 && resultadoR.Tu.Voto == nil,
+		"R: resultado inesperado: %+v", resultadoR.Resultado)
+	for _, c := range []*clienteWS{wsGustavoR2, wsIreneR, wsObsR} {
+		snap := c.recibirSnapshot(revR)
+		exigir(snap.Fase == dominio.FaseResultado && snap.Tu.Voto == nil &&
+			snap.Resultado != nil && len(snap.Resultado.Podio) == 1 &&
+			snap.Resultado.Podio[0].Nombre == "Rosa", "R: resultado recibido por %s inesperado", c.nombre)
+	}
+
+	// Reconexión durante el resultado: caer el host no pausa; al volver
+	// conserva el podio y los controles manuales sin recalcular nada.
+	abandonarWS(wsHostR2)
+	snapResultadoSinHost := wsObsR.recibirSnapshot(revR + 1)
+	exigir(snapResultadoSinHost.Fase == dominio.FaseResultado && snapResultadoSinHost.Resultado != nil &&
+		len(snapResultadoSinHost.Resultado.Podio) == 1 && snapResultadoSinHost.Resultado.Podio[0].Nombre == "Rosa",
+		"R: caer el host en resultado no debe pausar ni alterar el podio")
+	for _, c := range []*clienteWS{wsGustavoR2, wsIreneR} {
+		c.recibirSnapshot(revR + 1)
+	}
+	revR++
+	wsHostR3 := conectarWS(base, pinR, hostR.Credencial, "R anfitrión en resultado")
+	snapHostResultado := wsHostR3.recibirSnapshot(revR + 1)
+	exigir(snapHostResultado.Fase == dominio.FaseResultado && snapHostResultado.Resultado != nil &&
+		len(snapHostResultado.Resultado.Podio) == 1 && snapHostResultado.Resultado.Podio[0].Nombre == "Rosa" &&
+		snapHostResultado.Tu.Voto == nil && snapHostResultado.Tu.Jugador != nil &&
+		snapHostResultado.Tu.Jugador.ID == rosaID && snapHostResultado.Tu.Controles != nil &&
+		snapHostResultado.Tu.Controles.Siguiente && snapHostResultado.Tu.Controles.Finalizar,
+		"R: reconexión del host en resultado inesperada: %+v", snapHostResultado)
+	revR++
+	for _, c := range []*clienteWS{wsGustavoR2, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+
+	// Entrada nueva durante el resultado: empieza a cero, sin voto ni puntos
+	// retroactivos, y entra en la siguiente ronda.
+	nuevoR := httpc.altaJugador(pinR, "Nuevo", "buho")
+	exigir(nuevoR.Snapshot.Revision == revR+1 && nuevoR.Snapshot.Fase == dominio.FaseResultado &&
+		nuevoR.Snapshot.Tu.Jugador != nil && nuevoR.Snapshot.Tu.Jugador.Nombre == "Nuevo" &&
+		nuevoR.Snapshot.Tu.Voto == nil && !nuevoR.Snapshot.Tu.PuedeVotar &&
+		nuevoR.Snapshot.Tu.PuedeAportar && nuevoR.Snapshot.Lobby == nil,
+		"R: alta nueva en resultado inesperada: %+v", nuevoR.Snapshot)
+	revR++
+	nuevoID := nuevoR.Snapshot.Tu.Jugador.ID
+	for _, c := range []*clienteWS{wsHostR3, wsGustavoR2, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+
+	// Avance manual a la ronda 2: Hugo ausente queda excluido y Nuevo entra.
+	wsHostR3.enviar(comando("r-siguiente", "siguiente", nil, revR, nil))
+	wsHostR3.recibirConfirmacion("r-siguiente", "siguiente", revR+1)
+	rondaR2 := wsHostR3.recibirSnapshot(revR + 1)
+	revR++
+	exigir(rondaR2.Fase == dominio.FaseTurnoAbierto && rondaR2.Ronda != nil &&
+		rondaR2.Ronda.Numero == 2 && rondaR2.Ronda.ID != "r-1" &&
+		len(rondaR2.Ronda.Candidatos) == 4, "R: ronda 2 inesperada: %+v", rondaR2.Ronda)
+	exigir(!candidatoPresente(rondaR2.Ronda, hugoID), "R: Hugo ausente no debe entrar en la ronda siguiente")
+	exigir(candidatoPresente(rondaR2.Ronda, nuevoID), "R: Nuevo debe entrar en la ronda siguiente")
+	vistosR := map[string]bool{}
+	for _, candidato := range rondaR2.Ronda.Candidatos {
+		exigir(!vistosR[candidato.ID], "R: candidato duplicado %s en la ronda siguiente", candidato.ID)
+		vistosR[candidato.ID] = true
+	}
+	for _, c := range []*clienteWS{wsGustavoR2, wsIreneR, wsObsR} {
+		c.recibirSnapshot(revR)
+	}
+
+	// Finalizar conserva puntos una sola vez y la clasificación sin duplicados.
+	wsHostR3.enviar(comando("r-final", "finalizar", nil, revR, nil))
+	wsHostR3.recibirConfirmacion("r-final", "finalizar", revR+1)
+	finalR := wsHostR3.recibirSnapshot(revR + 1)
+	revR++
+	exigir(finalR.Fase == dominio.FaseFinalizado && len(finalR.Clasificacion) == 5,
+		"R: clasificación final inesperada: %+v", finalR.Clasificacion)
+	vecesR := map[string]int{}
+	for _, fila := range finalR.Clasificacion {
+		vecesR[fila.Nombre]++
+		if fila.Nombre == "Gustavo" || fila.Nombre == "Hugo" {
+			exigir(fila.Aciertos == 1, "R: %s debería conservar 1 punto: %+v", fila.Nombre, fila)
+		}
+		if fila.Nombre == "Nuevo" || fila.Nombre == "Rosa" || fila.Nombre == "Irene" {
+			exigir(fila.Aciertos == 0, "R: %s no debe tener puntos retroactivos: %+v", fila.Nombre, fila)
+		}
+	}
+	for nombre, veces := range vecesR {
+		exigir(veces == 1, "R: %s aparece %d veces en la clasificación", nombre, veces)
+	}
+	exigir(len(vecesR) == 5, "R: faltan jugadores en la clasificación: %v", vecesR)
+	for _, c := range []*clienteWS{wsGustavoR2, wsIreneR, wsObsR} {
+		snap := c.recibirSnapshot(revR)
+		exigir(snap.Fase == dominio.FaseFinalizado && clasificacionIgual(snap.Clasificacion, finalR.Clasificacion),
+			"%s: clasificación final distinta", c.nombre)
+	}
+
+	// Sala T temporizada (15 s): si cae el host durante la votación se pausa
+	// automáticamente y la reconexión exige reanudación manual sin regalar tiempo.
+	hostT := httpc.crearSala(map[string]any{
+		"modalidad":      "anfitrion_jugador",
+		"temporizador_s": 15,
+		"perfil":         map[string]any{"nombre": "Tania", "avatar": "zorro"},
+		"preguntas":      map[string]any{"fuente": "propias", "propias": "¿Pregunta temporizada?"},
+	})
+	pinT := hostT.Snapshot.Sala.Pin
+	ugo := httpc.altaJugador(pinT, "Ugo", "gato")
+	httpc.altaJugador(pinT, "Vera", "oso")
+	obsT := httpc.altaObservador(pinT)
+	wsHostT := conectarWS(base, pinT, hostT.Credencial, "T anfitrión")
+	wsUgoT := conectarWS(base, pinT, ugo.Credencial, "T Ugo")
+	wsObsT := conectarWS(base, pinT, obsT.Credencial, "T observador")
+	revT := 4
+	inicialT := wsHostT.recibirSnapshot(revT)
+	exigir(inicialT.Fase == dominio.FaseLobby && len(inicialT.Lobby.Jugadores) == 3,
+		"T: lobby inicial inesperado: %+v", inicialT)
+	wsUgoT.recibirSnapshot(revT)
+	wsObsT.recibirSnapshot(revT)
+
+	wsHostT.enviar(comando("t-iniciar", "iniciar_partida", nil, revT, nil))
+	wsHostT.recibirConfirmacion("t-iniciar", "iniciar_partida", revT+1)
+	rondaT := wsHostT.recibirSnapshot(revT + 1)
+	revT++
+	exigir(rondaT.Fase == dominio.FaseTurnoAbierto && rondaT.Ronda != nil &&
+		rondaT.Plazo != nil && rondaT.Plazo.Tipo == "temporizado" &&
+		rondaT.Plazo.VenceEn != nil && rondaT.Plazo.RestanteMS != nil,
+		"T: ronda temporizada inesperada: %+v", rondaT)
+	wsUgoT.recibirSnapshot(revT)
+	wsObsT.recibirSnapshot(revT)
+	taniaID := idCandidato(rondaT.Ronda.Candidatos, "Tania")
+	ugoID := idCandidato(rondaT.Ronda.Candidatos, "Ugo")
+
+	wsHostT.enviar(comando("t-voto-host", "votar", "r-1", revT, map[string]any{"candidato_id": ugoID}))
+	wsHostT.recibirConfirmacion("t-voto-host", "votar", revT+1)
+	exigir(wsHostT.recibirSnapshot(revT+1).Tu.Voto.CandidatoID == ugoID, "T: el host no ve su voto")
+	revT++
+	wsUgoT.recibirSnapshot(revT)
+	wsObsT.recibirSnapshot(revT)
+
+	// Deja correr parte del plazo real y corta la conexión del anfitrión.
+	time.Sleep(700 * time.Millisecond)
+	abandonarWS(wsHostT)
+	pausaT := wsUgoT.recibirSnapshot(revT + 1)
+	revT++
+	exigir(pausaT.Fase == dominio.FasePausa && pausaT.Pausa.Activa &&
+		pausaT.Plazo != nil && pausaT.Plazo.Tipo == "temporizado" &&
+		pausaT.Plazo.VenceEn == nil && pausaT.Plazo.RestanteMS != nil &&
+		!pausaT.Tu.PuedeVotar, "T: pausa automática inesperada: %+v %+v", pausaT, pausaT.Plazo)
+	frozenT := *pausaT.Plazo.RestanteMS
+	exigir(frozenT > 0 && frozenT < 14950, "T: restante congelado inesperado: %d", frozenT)
+	snapObsPausaT := wsObsT.recibirSnapshot(revT)
+	exigir(snapObsPausaT.Fase == dominio.FasePausa && snapObsPausaT.Tu.Rol == dominio.RolObservador &&
+		snapObsPausaT.Tu.Controles == nil && !snapObsPausaT.Tu.PuedeVotar &&
+		snapObsPausaT.Tu.Jugador == nil, "T: snapshot de observador en pausa inesperado")
+
+	wsUgoT.enviar(comando("t-voto-pausa", "votar", "r-1", revT, map[string]any{"candidato_id": taniaID}))
+	falloPausaT := wsUgoT.recibirError("turno_en_pausa")
+	exigir(falloPausaT.Revision != nil && *falloPausaT.Revision == revT,
+		"T: votar en pausa no debe cambiar la revisión")
+	wsObsT.enviar(comando("t-obs-reanudar", "reanudar", "r-1", revT, nil))
+	falloObsT := wsObsT.recibirError("permiso_denegado")
+	exigir(falloObsT.Revision != nil && *falloObsT.Revision == revT,
+		"T: el observador no puede reanudar ni cambiar la revisión")
+
+	time.Sleep(150 * time.Millisecond)
+	wsHostT2 := conectarWS(base, pinT, hostT.Credencial, "T anfitrión reconectado")
+	hostPausaT := wsHostT2.recibirSnapshot(revT + 1)
+	revT++
+	exigir(hostPausaT.Fase == dominio.FasePausa && hostPausaT.Pausa.Activa &&
+		hostPausaT.Plazo != nil && hostPausaT.Plazo.VenceEn == nil &&
+		hostPausaT.Plazo.RestanteMS != nil && *hostPausaT.Plazo.RestanteMS == frozenT,
+		"T: el host reconectado no ve el restante congelado %d: %+v", frozenT, hostPausaT.Plazo)
+	exigir(hostPausaT.Tu.Voto != nil && hostPausaT.Tu.Voto.CandidatoID == ugoID &&
+		hostPausaT.Tu.Jugador != nil && hostPausaT.Tu.Jugador.Nombre == "Tania" &&
+		hostPausaT.Tu.Controles != nil && hostPausaT.Tu.Controles.Reanudar &&
+		!hostPausaT.Tu.Controles.Pausar && !hostPausaT.Tu.PuedeVotar,
+		"T: reconexión del host en pausa inesperada: %+v", hostPausaT.Tu)
+	wsUgoT.recibirSnapshot(revT)
+	wsObsT.recibirSnapshot(revT)
+	wsHostT2.sinMensaje(150 * time.Millisecond)
+
+	wsHostT2.enviar(comando("t-reanudar", "reanudar", "r-1", revT, nil))
+	wsHostT2.recibirConfirmacion("t-reanudar", "reanudar", revT+1)
+	reanudadaT := wsHostT2.recibirSnapshot(revT + 1)
+	revT++
+	exigir(reanudadaT.Fase == dominio.FaseTurnoAbierto && reanudadaT.Plazo != nil &&
+		reanudadaT.Plazo.VenceEn != nil && reanudadaT.Plazo.RestanteMS != nil,
+		"T: reanudación manual inesperada: %+v", reanudadaT)
+	resumedT := *reanudadaT.Plazo.RestanteMS
+	exigir(resumedT > 0 && resumedT <= frozenT && frozenT-resumedT < 1000 && resumedT < 14950,
+		"T: restante tras reanudar = %d, congelado = %d (no debe reiniciarse a 15 s)", resumedT, frozenT)
+	exigir(reanudadaT.Tu.Voto != nil && reanudadaT.Tu.Voto.CandidatoID == ugoID,
+		"T: la reanudación manual perdió el voto del host")
+	wsUgoT.recibirSnapshot(revT)
+	wsObsT.recibirSnapshot(revT)
+
+	// Credencial caducada/desconocida: 401 y 4401 sin filtrar el token ni
+	// alterar la sala; la sala T sigue operativa después del rechazo.
+	tokenCaducado := "sr_" + strings.Repeat("Z", 43)
+	estadoHTTP, datosHTTP := httpc.post("/api/salas/"+pinT+"/reanudar", nil,
+		map[string]string{"Authorization": "Bearer " + tokenCaducado})
+	exigir(estadoHTTP == http.StatusUnauthorized,
+		"la credencial caducada devolvió %d, esperaba 401: %s", estadoHTTP, datosHTTP)
+	exigir(bytes.Contains(datosHTTP, []byte(`"codigo":"credencial_invalida"`)),
+		"la credencial caducada no devolvió credencial_invalida: %s", datosHTTP)
+	exigir(!bytes.Contains(datosHTTP, []byte(tokenCaducado)) && !bytes.Contains(datosHTTP, []byte("sr_")),
+		"el error de credencial caducada filtró el token: %s", datosHTTP)
+	estadoHTTP, datosHTTP = httpc.post("/api/salas/"+pinT+"/reanudar", nil, nil)
+	exigir(estadoHTTP == http.StatusUnauthorized &&
+		bytes.Contains(datosHTTP, []byte(`"codigo":"credencial_invalida"`)),
+		"la reanudación sin credencial no devolvió 401 credencial_invalida: %d %s", estadoHTTP, datosHTTP)
+	probarCredencialInvalidaWS(base, pinT, tokenCaducado, "T credencial caducada")
+	snapTrasInvalidT := httpc.reanudar(pinT, hostT.Credencial)
+	exigir(snapTrasInvalidT.Revision == revT && snapTrasInvalidT.Fase == dominio.FaseTurnoAbierto &&
+		snapTrasInvalidT.Tu.Voto != nil && snapTrasInvalidT.Tu.Voto.CandidatoID == ugoID,
+		"T: la credencial caducada alteró la sala o su voto: %+v", snapTrasInvalidT)
+
+	// La sala B sigue operativa y ajena a todas las reconexiones de R y T.
+	snapBPrevio := httpc.reanudar(pinB, hostB.Credencial)
+	exigir(snapBPrevio.Revision == 5 && snapBPrevio.Fase == dominio.FaseTurnoAbierto &&
+		snapBPrevio.Sala.Pin == pinB,
+		"la sala B cambió durante las pruebas de reconexión: %+v", snapBPrevio)
+	wsHostB.enviar(comando("b-pausa", "pausar", "r-1", 5, nil))
+	wsHostB.recibirConfirmacion("b-pausa", "pausar", 6)
+	snapBPausa := wsHostB.recibirSnapshot(6)
+	exigir(snapBPausa.Fase == dominio.FasePausa && snapBPausa.Tu.Rol == dominio.RolAnfitrionDirector &&
+		snapBPausa.Tu.Controles != nil && snapBPausa.Tu.Controles.Reanudar &&
+		snapBPausa.Sala.Pin == pinB, "la sala B no respondió a su pausa")
+	wsHostB.enviar(comando("b-reanudar", "reanudar", "r-1", 6, nil))
+	wsHostB.recibirConfirmacion("b-reanudar", "reanudar", 7)
+	snapBReanudada := wsHostB.recibirSnapshot(7)
+	exigir(snapBReanudada.Fase == dominio.FaseTurnoAbierto && snapBReanudada.Ronda != nil &&
+		snapBReanudada.Ronda.ID == "r-1", "la sala B no se reanudó tras las pruebas ajenas")
+
+	fmt.Println("escenario-ws OK: dos salas reales, voto y cambio, confirmación privada, control denegado a observador y jugador, cierre y avance, mensajes JSON agregados sin secretos, origen ajeno 403 y frame gigante 1009; reconexión HTTP/WS tras votar sin doble voto ni duplicados, cierre tardío de socket viejo 4409, caída del host con pausa automática y reanudación manual con restante congelado, reconexión en resultado, credencial caducada 401/4401 y sala B operativa")
 }

@@ -695,3 +695,126 @@ func TestWebSocketComandosIdempotenciaPrivacidadYReemplazo(t *testing.T) {
 		c.sinMensaje(t, 20*time.Millisecond)
 	}
 }
+
+func TestWebSocketCaidaHostPausaReconexionYReemplazo(t *testing.T) {
+	e := nuevoEntornoPrueba(t, Opciones{TiempoAutenticacion: time.Second})
+	srv := httptest.NewServer(e.handler)
+	defer srv.Close()
+
+	host, snapHost := crearSalaPrueba(t, e,
+		`{"modalidad":"anfitrion_jugador","temporizador_s":30,"perfil":{"nombre":"Héctor","avatar":"zorro"}}`)
+	pin := snapHost.Sala.Pin
+	carlos, _ := unirJugadorPrueba(t, e, pin, `{"nombre":"Carlos","avatar":"gato"}`)
+	maria, _ := unirJugadorPrueba(t, e, pin, `{"nombre":"María","avatar":"lechuza"}`)
+	observador, _ := unirObservadorPrueba(t, e, pin)
+
+	wsHost := conectarWSPrueba(t, srv, pin, host.Credencial)
+	wsCarlos := conectarWSPrueba(t, srv, pin, carlos.Credencial)
+	wsMaria := conectarWSPrueba(t, srv, pin, maria.Credencial)
+	wsObs := conectarWSPrueba(t, srv, pin, observador.Credencial)
+	wsHost.recibirSnapshot(t, 4)
+	wsCarlos.recibirSnapshot(t, 4)
+	wsMaria.recibirSnapshot(t, 4)
+	wsObs.recibirSnapshot(t, 4)
+
+	// Inicio de dron temporizada (revisión 5) y voto del anfitrión (6).
+	wsHost.enviar(t, comandoWS("iniciar", "iniciar_partida", nil, 4, nil))
+	wsHost.recibirConfirmacion(t, "iniciar", 5)
+	ronda := wsHost.recibirSnapshot(t, 5)
+	if ronda.Fase != dominio.FaseTurnoAbierto || ronda.Ronda == nil {
+		t.Fatalf("ronda inesperada: %+v", ronda)
+	}
+	rondaID := ronda.Ronda.ID
+	candidato := ronda.Ronda.Candidatos[1].ID
+	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsObs} {
+		c.recibirSnapshot(t, 5)
+	}
+	wsHost.enviar(t, comandoWS("voto-host", "votar", rondaID, 5, map[string]any{"candidato_id": candidato}))
+	wsHost.recibirConfirmacion(t, "voto-host", 6)
+	wsHost.recibirSnapshot(t, 6)
+	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsObs} {
+		c.recibirSnapshot(t, 6)
+	}
+
+	// Avanza el reloj inyectado y cae la conexión del anfitrión: pausa
+	// automática con el restante congelado (revisión 7).
+	e.reloj.avanzar(5 * time.Second)
+	if err := wsHost.conn.CloseNow(); err != nil {
+		t.Fatalf("cerrar WS del host: %v", err)
+	}
+	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsObs} {
+		snap := c.recibirSnapshot(t, 7)
+		if snap.Fase != dominio.FasePausa || !snap.Pausa.Activa || snap.Plazo == nil ||
+			snap.Plazo.VenceEn != nil || snap.Plazo.RestanteMS == nil || *snap.Plazo.RestanteMS != 25000 {
+			t.Fatalf("pausa automática inesperada para %s: %+v plazo=%+v", c.t.Name(), snap, snap.Plazo)
+		}
+		if snap.Tu.Rol != dominio.RolObservador || snap.Tu.Controles != nil {
+			if snap.Tu.PuedeVotar {
+				t.Fatalf("un jugador no debe poder votar en pausa: %+v", snap.Tu)
+			}
+		}
+	}
+	// La reconexión del anfitrión devuelve la pausa con el mismo restante y su
+	// voto previo; no reanuda sola (revisión 8).
+	wsHostNuevo := conectarWSPrueba(t, srv, pin, host.Credencial)
+	snapReconectado := wsHostNuevo.recibirSnapshot(t, 8)
+	if snapReconectado.Fase != dominio.FasePausa || snapReconectado.Plazo == nil ||
+		snapReconectado.Plazo.RestanteMS == nil || *snapReconectado.Plazo.RestanteMS != 25000 ||
+		snapReconectado.Tu.Voto == nil || snapReconectado.Tu.Voto.CandidatoID != candidato ||
+		snapReconectado.Tu.Controles == nil || !snapReconectado.Tu.Controles.Reanudar {
+		t.Fatalf("reconexión del host inesperada: %+v tu=%+v", snapReconectado, snapReconectado.Tu)
+	}
+	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsObs} {
+		c.recibirSnapshot(t, 8)
+	}
+
+	// Reanudación manual: el restante sigue siendo 25 s y no se reinicia a 30.
+	wsHostNuevo.enviar(t, comandoWS("reanudar", "reanudar", rondaID, 8, nil))
+	wsHostNuevo.recibirConfirmacion(t, "reanudar", 9)
+	snapReanudado := wsHostNuevo.recibirSnapshot(t, 9)
+	if snapReanudado.Fase != dominio.FaseTurnoAbierto || snapReanudado.Plazo == nil ||
+		snapReanudado.Plazo.VenceEn == nil || snapReanudado.Plazo.RestanteMS == nil ||
+		*snapReanudado.Plazo.RestanteMS != 25000 {
+		t.Fatalf("reanudación manual inesperada: %+v plazo=%+v", snapReanudado, snapReanudado.Plazo)
+	}
+	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsObs} {
+		c.recibirSnapshot(t, 9)
+	}
+
+	// Sustitución de conexión: el socket viejo se cierra con 4409 y su cierre
+	// tardío no expulsa a la nueva ni pausa la sala.
+	wsHostReemplazo := conectarWSPrueba(t, srv, pin, host.Credencial)
+	if codigo := wsHostNuevo.esperarCierre(t, 2*time.Second); codigo != 4409 {
+		t.Fatalf("cierre del host reemplazado = %d, esperaba 4409", codigo)
+	}
+	if snap := wsHostReemplazo.recibirSnapshot(t, 9); snap.Fase != dominio.FaseTurnoAbierto || snap.Tu.Rol != dominio.RolAnfitrionJugador {
+		t.Fatalf("la conexión nueva del host no recibió la vista actual: %+v", snap)
+	}
+	time.Sleep(60 * time.Millisecond)
+	wsHostReemplazo.enviar(t, comandoWS("pausa-manual", "pausar", rondaID, 9, nil))
+	wsHostReemplazo.recibirConfirmacion(t, "pausa-manual", 10)
+	snapPausa := wsHostReemplazo.recibirSnapshot(t, 10)
+	if snapPausa.Fase != dominio.FasePausa || snapPausa.Tu.Rol != dominio.RolAnfitrionJugador {
+		t.Fatalf("el cierre tardío del socket viejo afectó a la conexión nueva: %+v", snapPausa)
+	}
+	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsObs} {
+		c.recibirSnapshot(t, 10)
+	}
+
+	// Un observador no puede convertirse en anfitrión inyectando un rol.
+	conn, _, err := dialWSPrueba(t, srv, pin, srv.URL)
+	if err != nil {
+		t.Fatalf("dial WS del observador: %v", err)
+	}
+	clienteObs := nuevoClienteWSPrueba(t, conn)
+	clienteObs.enviar(t, map[string]any{
+		"tipo":       "autenticar",
+		"credencial": observador.Credencial,
+		"rol":        "anfitrion_jugador",
+	})
+	clienteObs.recibirError(t, "formato_invalido")
+	if codigo := clienteObs.esperarCierre(t, 2*time.Second); codigo != 4401 {
+		t.Fatalf("cierre por rol inyectado = %d, esperaba 4401", codigo)
+	}
+	_ = host
+}

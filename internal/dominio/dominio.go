@@ -368,6 +368,7 @@ const (
 	EventoJugadorEntrado     = "jugador_entrado"
 	EventoObservadorEntrado  = "observador_entrado"
 	EventoSesionDesconectada = "sesion_desconectada"
+	EventoSesionReconectada  = "sesion_reconectada"
 	EventoPartidaIniciada    = "partida_iniciada"
 	EventoPreguntaAportada   = "pregunta_aportada"
 	EventoVotoEmitido        = "voto_emitido"
@@ -909,11 +910,20 @@ func porcentajePodio(votos, total int) int {
 func (e Estado) pausar(ahora time.Time) Transicion {
 	n := e.clonar()
 	n.Revision++
+	n.pausarSinRevision(ahora)
+	return aceptar(n, Evento{
+		Tipo: EventoTurnoPausado, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
+	})
+}
+
+// pausarSinRevision congela el tiempo restante en una copia del estado. El
+// llamante decide si la pausa es una transición propia o parte de otra (por
+// ejemplo, la caída del anfitrión durante la votación).
+func (n *Estado) pausarSinRevision(ahora time.Time) {
 	n.Fase = FasePausa
 	n.PausaDesde = ahora
-	n.VenceEn = time.Time{}
-	if e.TemporizadorS != nil {
-		restante := e.VenceEn.Sub(ahora)
+	if n.TemporizadorS != nil {
+		restante := n.VenceEn.Sub(ahora)
 		if restante < 0 {
 			restante = 0
 		}
@@ -921,9 +931,7 @@ func (e Estado) pausar(ahora time.Time) Transicion {
 	} else {
 		n.RestanteMS = 0
 	}
-	return aceptar(n, Evento{
-		Tipo: EventoTurnoPausado, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
-	})
+	n.VenceEn = time.Time{}
 }
 
 func (e Estado) reanudar(ahora time.Time) Transicion {
@@ -1026,6 +1034,17 @@ func (e Estado) AltaObservador() Transicion {
 // desconectados. No borra al jugador ni sus aciertos. En finalizado la sala es
 // de solo lectura y la operación se rechaza.
 func (e Estado) DesconectarSesion(sesionID string) Transicion {
+	return e.desconectarSesion(time.Time{}, sesionID)
+}
+
+// DesconectarSesionEn aplica la misma baja con la hora del servidor. Si quien
+// cae es el anfitrión durante un turno abierto, la ronda se pausa en la misma
+// transición con el tiempo restante congelado y exige reanudación manual.
+func (e Estado) DesconectarSesionEn(ahora time.Time, sesionID string) Transicion {
+	return e.desconectarSesion(ahora, sesionID)
+}
+
+func (e Estado) desconectarSesion(ahora time.Time, sesionID string) Transicion {
 	if e.Fase == FaseFinalizado {
 		return rechazar(e, CodigoPartidaFinalizada)
 	}
@@ -1052,8 +1071,51 @@ func (e Estado) DesconectarSesion(sesionID string) Transicion {
 			}
 		}
 	}
-	return aceptar(n, Evento{
+	eventos := []Evento{{
 		Tipo: EventoSesionDesconectada, Revision: n.Revision, Fase: n.Fase,
+	}}
+	if !ahora.IsZero() && sesionID == n.AnfitrionSesionID && n.Fase == FaseTurnoAbierto && n.Ronda != nil {
+		n.pausarSinRevision(ahora)
+		eventos = append(eventos, Evento{
+			Tipo: EventoTurnoPausado, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
+		})
+	}
+	return aceptar(n, eventos...)
+}
+
+// ReconectarSesion marca la sesión y su jugador como conectados de nuevo sin
+// crear identidad, voto ni puntos nuevos. Si ya estaba conectada no modifica el
+// estado ni la revisión (SinCambio) para que reanudar siga siendo idempotente.
+// En finalizado la sesión es de solo lectura y no se altera el estado terminal.
+func (e Estado) ReconectarSesion(sesionID string) Transicion {
+	indice := -1
+	for i, s := range e.Sesiones {
+		if s.ID == sesionID {
+			indice = i
+			break
+		}
+	}
+	if indice == -1 {
+		return rechazar(e, CodigoPermisoDenegado)
+	}
+	if e.Sesiones[indice].Conectada || e.Fase == FaseFinalizado {
+		return Transicion{Estado: e, Aceptada: true, SinCambio: true}
+	}
+
+	n := e.clonar()
+	n.Revision++
+	n.Sesiones[indice].Conectada = true
+	jugadorID := n.Sesiones[indice].JugadorID
+	if jugadorID != "" {
+		for i := range n.Jugadores {
+			if n.Jugadores[i].ID == jugadorID {
+				n.Jugadores[i].Conectado = true
+				break
+			}
+		}
+	}
+	return aceptar(n, Evento{
+		Tipo: EventoSesionReconectada, Revision: n.Revision, Fase: n.Fase,
 	})
 }
 

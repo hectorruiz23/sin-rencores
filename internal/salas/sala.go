@@ -94,13 +94,17 @@ func (s *Suscripcion) Motivo() MotivoCierre {
 	return s.motivo
 }
 
-// Cerrar pide a la sala que elimine la suscripción y cierre su canal. No
-// bloquea si la sala ya no existe.
+// Cerrar pide a la sala que elimine la suscripción y cierre su canal. Espera a
+// que el evento se procese para que la baja de conexión sea determinista; si la
+// sala ya no existe o la cola está saturada, no bloquea.
 func (s *Suscripcion) Cerrar() {
 	if s == nil || s.sala == nil {
 		return
 	}
-	_ = s.sala.encolar(evento{tipo: eventoDesuscribir, suscripcionID: s.id})
+	resp := make(chan respuesta, 1)
+	if err := s.sala.encolar(evento{tipo: eventoDesuscribir, suscripcionID: s.id, resp: resp}); err == nil {
+		<-resp
+	}
 }
 
 func (s *Suscripcion) intentarEnviar(aviso Aviso) bool {
@@ -398,7 +402,7 @@ func (s *Sala) procesar(ev evento) {
 		ev.resp <- respuesta{transicion: tr}
 
 	case eventoDesconectar:
-		tr := s.partida.DesconectarSesion(ev.sesionID)
+		tr := s.partida.DesconectarSesionEn(ahora, ev.sesionID)
 		s.trasTransicion(tr, ahora, true)
 		ev.resp <- respuesta{transicion: tr}
 
@@ -406,13 +410,14 @@ func (s *Sala) procesar(ev evento) {
 		ev.resp <- respuesta{estado: s.partida.Estado()}
 
 	case eventoReanudar:
-		estado := s.partida.Estado()
-		if _, existe := estado.BuscarSesion(ev.sesionID); !existe {
+		tr := s.partida.ReconectarSesion(ev.sesionID)
+		if tr.Error != nil {
 			ev.resp <- respuesta{err: ErrSesionDesconocida}
 			return
 		}
+		s.trasTransicion(tr, ahora, false)
 		s.reiniciarInactividad(ahora)
-		ev.resp <- respuesta{estado: estado}
+		ev.resp <- respuesta{estado: tr.Estado}
 
 	case eventoPing:
 		ev.resp <- respuesta{vivo: true}
@@ -427,6 +432,9 @@ func (s *Sala) procesar(ev evento) {
 			anterior.cerrar(CierreReemplazada)
 			delete(s.suscripciones, anterior.id)
 		}
+		tr := s.partida.ReconectarSesion(ev.sesionID)
+		s.trasTransicion(tr, ahora, false)
+		estado = tr.Estado
 		s.siguienteSuscripcion++
 		suscripcion := nuevaSuscripcion(s, s.siguienteSuscripcion, ev.sesionID, s.colaConexion)
 		suscripcion.cola <- Aviso{Revision: s.revision, Estado: estado}
@@ -441,7 +449,12 @@ func (s *Sala) procesar(ev evento) {
 			delete(s.suscripciones, ev.suscripcionID)
 			if s.porSesion[suscripcion.sesionID] == suscripcion {
 				delete(s.porSesion, suscripcion.sesionID)
+				tr := s.partida.DesconectarSesionEn(ahora, suscripcion.sesionID)
+				s.trasTransicion(tr, ahora, true)
 			}
+		}
+		if ev.resp != nil {
+			ev.resp <- respuesta{}
 		}
 
 	case eventoInactividad:
