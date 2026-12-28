@@ -2,10 +2,12 @@ name: sin-rencores
 
 services:
   sin-rencores:
-    image: ${SIN_RENCORES_IMAGE:-sin-rencores:local}
+    image: ${SIN_RENCORES_IMAGE:-ghcr.io/hectorruiz23/sin-rencores:latest}
     build:
       context: .
       dockerfile: Dockerfile
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
     restart: unless-stopped
     read_only: true
     cap_drop:
