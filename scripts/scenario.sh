@@ -67,6 +67,10 @@ status="$(curl -sS --max-time 5 -o "$workdir/health.json" -w '%{http_code}' "$ba
 grep -q '"status":"ok"' "$workdir/health.json" ||
   fail "GET /healthz no devolvió {\"status\":\"ok\"}"
 
+if ! "$BIN" -addr "${base_url#http://}" -healthcheck; then
+  fail "el modo -healthcheck del binario no aceptó /healthz"
+fi
+
 status="$(curl -sS --max-time 5 -D "$workdir/index.headers" -o "$workdir/index.html" -w '%{http_code}' "$base_url/")" ||
   fail "GET / falló"
 [[ "$status" == "200" ]] || fail "GET / devolvió $status, esperaba 200"

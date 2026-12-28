@@ -23,8 +23,15 @@ var webDist embed.FS
 
 func main() {
 	addr := flag.String("addr", envOrDefault("ADDR", ":8080"), "dirección de escucha (host:puerto)")
+	salud := flag.Bool("healthcheck", false, "comprueba /healthz del servidor local y termina")
 	flag.Parse()
 
+	if *salud {
+		if err := comprobarSalud(*addr); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if err := run(*addr); err != nil {
 		log.Fatal(err)
 	}

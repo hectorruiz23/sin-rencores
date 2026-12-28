@@ -82,7 +82,7 @@ func origenPermitidoWebSocket(r *http.Request) bool {
 		return false
 	}
 	esquema := "http"
-	if r.TLS != nil {
+	if r.TLS != nil || protoReenviadoHTTPS(r) {
 		esquema = "https"
 	}
 	if !strings.EqualFold(u.Scheme, esquema) {
@@ -92,6 +92,16 @@ func origenPermitidoWebSocket(r *http.Request) bool {
 		return false
 	}
 	return strings.EqualFold(u.Host, r.Host)
+}
+
+// protoReenviadoHTTPS reconoce el TLS terminado en un túnel o proxy externo.
+// El origen sigue teniendo que coincidir con Host, que el proxy debe conservar.
+func protoReenviadoHTTPS(r *http.Request) bool {
+	proto := r.Header.Get("X-Forwarded-Proto")
+	if i := strings.IndexByte(proto, ','); i >= 0 {
+		proto = proto[:i]
+	}
+	return strings.EqualFold(strings.TrimSpace(proto), "https")
 }
 
 func (h *Handler) atenderWebSocket(w http.ResponseWriter, r *http.Request, ruta rutaAPI) {
