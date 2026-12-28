@@ -8,3 +8,4 @@ Trabaja en la tarjeta de Mise asignada. Consulta las dependencias integradas en 
 - Usa español en la interfaz. Prioriza móvil táctil para jugar y televisión a distancia para observar.
 - La primera tarjeta establece make verify y make scenario. Mantén ambos ejecutables desde un clon limpio y amplía el escenario con cada recorrido integrado. CI exige tests en cada PR. No sustituyas verificaciones con simulaciones de éxito.
 - La aprobación del plan autoriza desarrollo. No incluye publicar servicios, usar credenciales de producción ni modificar Mise.
+- Documentación de referencia: [docs/PRODUCT.md](docs/PRODUCT.md) (alcance y valores iniciales), [docs/GAME_RULES.md](docs/GAME_RULES.md) (reglas, fases y roles) y [testdata/partidas.json](testdata/partidas.json) (ejemplos legibles desde Go y TypeScript, validados en `make verify`).

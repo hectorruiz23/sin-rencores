@@ -1,0 +1,144 @@
+# Reglas del juego — Sin Rencores
+
+Este documento fija el contrato de juego de Sin Rencores: roles, fases, cola de preguntas, votación, pausa, cierre, podio, finalización y privacidad. El alcance de producto y los valores iniciales están en [PRODUCT.md](PRODUCT.md). Los ejemplos verificables están en [testdata/partidas.json](../testdata/partidas.json).
+
+## Roles y permisos
+
+- **Anfitrión**: crea la sala desde su móvil. Tiene los controles de flujo del juego y puede aportar preguntas. Nunca puede leer votos individuales, autores de preguntas, preguntas pendientes ni secretos de reconexión ajenos. Existe en dos modalidades excluyentes elegidas al crear la sala:
+  - **Anfitrión jugador**: además es jugador; cuenta como uno de los 3–20 jugadores, vota, puede ser candidato y aparece en el podio y en la clasificación final.
+  - **Anfitrión director**: solo dirige; no vota, no es candidato, no aparece en el podio ni en la clasificación final y no cuenta para el mínimo ni el máximo de jugadores.
+- **Jugador invitado**: entra por QR, URL pública o PIN mientras la sala esté activa y haya plaza. Tiene nombre y avatar temporales dentro de la sala, vota y cambia su voto, puede aportar preguntas anónimas y aparece en el podio y en la clasificación final. No puede controlar el flujo.
+- **Observador (TV)**: entra por PIN como sesión de solo lectura. Puede haber varias sesiones observadoras; no tienen identidad de jugador, no ocupan plaza, no votan, no aportan preguntas y no tienen controles. Ven la misma información pública que el resto: lobby, pregunta activa, temporizador y pausa, podio y clasificación final.
+
+Toda acción no permitida para un rol se rechaza en el servidor sin modificar el estado. El anfitrión tampoco obtiene privilegios de lectura sobre datos privados: los permisos de dirección se limitan a los controles de flujo enumerados.
+
+## Fases y acciones por rol
+
+| Fase | Anfitrión jugador | Anfitrión director | Jugador invitado | Observador (TV) |
+| --- | --- | --- | --- | --- |
+| Creación (solo móvil) | Crea la sala, elige modalidad jugador y temporizador; recibe PIN, URL y QR; queda como jugador | Crea la sala, elige modalidad director y temporizador; recibe PIN, URL y QR; no es jugador | No puede crear | No puede crear |
+| Lobby | Permanece como jugador; ve participantes y PIN; aporta preguntas; inicia la partida con 3–20 jugadores | Ve participantes y PIN; aporta preguntas; inicia la partida con 3–20 jugadores (él no cuenta) | Entra por QR/URL/PIN si hay plaza y el nombre está libre; aporta preguntas; puede salir; espera el inicio | Entra por PIN; ve el lobby y el PIN; sin identidad de jugador, aportes ni controles |
+| Turno abierto (votación) | Vota o cambia su voto (incluido autovoto); pausa; salta sin puntos; cierra la ronda si es ilimitada; aporta preguntas; puede finalizar (descarta la ronda abierta) | No vota ni es candidato; pausa; salta sin puntos; cierra la ronda si es ilimitada; aporta preguntas; puede finalizar (descarta la ronda abierta) | Vota o cambia su voto mientras no haya pausa ni cierre; aporta preguntas; sin controles de flujo | Ve pregunta, candidatos, temporizador o pausa; no vota, no aporta, no controla |
+| Pausa (subestado del turno abierto) | Reloj y votación congelados; puede reanudar, saltar sin puntos o finalizar (descarta la ronda); no vota mientras dura la pausa | Reloj y votación congelados; puede reanudar, saltar sin puntos o finalizar; no vota | No puede votar ni cambiar voto mientras dura la pausa; los votos previos se conservan; puede aportar preguntas | Ve la pausa y el tiempo restante congelado; sin acciones |
+| Resultado / podio | Ve el podio público del top 3; pulsa «Siguiente» manualmente para avanzar; aporta preguntas; puede finalizar; nunca avanza solo | Ve el podio público del top 3; pulsa «Siguiente» manualmente; aporta preguntas; puede finalizar; nunca avanza solo | Ve el mismo podio público; aporta preguntas; sin controles; no ve puntos acumulados ni ranking | Ve el mismo podio público; sin controles |
+| Espera de pregunta (cola vacía) | Ve que no hay pregunta pendiente; puede aportar una; cuando hay alguna pulsa «Siguiente» para continuar; puede finalizar | Ve la espera; puede aportar una; cuando hay alguna pulsa «Siguiente»; puede finalizar | Ve la espera; puede aportar una pregunta; sin controles | Ve la espera; sin acciones |
+| Finalizado | Ve la clasificación final; ya no puede votar, aportar, pausar, avanzar ni reiniciar | Ve la clasificación final; ya no puede aportar ni dirigir; no figura en la clasificación | Ve la misma clasificación final; ya no puede votar, aportar ni pasar a otra ronda | Ve la misma clasificación final; sin acciones |
+| Sala expirada | Todas las acciones se rechazan; PIN y enlaces dejan de valer | Todas las acciones se rechazan | Todas las acciones se rechazan | Todas las acciones se rechazan |
+
+## Sala y valores iniciales
+
+- La sala se crea **solo desde un móvil**. Al crearla, el anfitrión elige modalidad (jugador o director) y temporizador (15, 30, 45, 60 segundos o ilimitado; por defecto 30 s).
+- La sala recibe un PIN único mientras esté viva y una URL pública de invitación (`/j/{pin}`) que también alimenta el QR. El QR, la URL y el PIN son públicos y no contienen credenciales ni secretos de reconexión.
+- Capacidad inicial revisable: **3 a 20 jugadores**. El anfitrión jugador ocupa una plaza; el director y los observadores no. Para iniciar la partida y para abrir una nueva ronda se requieren al menos 3 jugadores; nunca se admiten más de 20. Un nombre de jugador duplicado en la sala o una entrada cuando está llena se rechaza.
+- Si entre rondas salen jugadores o quedan menos de 3 activos, el anfitrión puede esperar a que vuelvan o entren nuevos jugadores, o finalizar la partida. No se abre otra ronda por debajo del mínimo.
+- **Sala inactiva: 30 minutos** (valor inicial revisable). Cualquier acción válida reinicia el contador de inactividad. Al vencer, la sala se elimina y su PIN y enlaces dejan de valer. Las salas viven solo en memoria: reiniciar el servidor pierde las salas anteriores.
+- No hay cuentas, historial, revancha, premios extra ni moderación. El tiempo y los plazos los decide el servidor.
+
+Los valores iniciales completos están en [PRODUCT.md](PRODUCT.md#valores-iniciales-revisables).
+
+## Entrada, invitaciones y alta tardía
+
+- Los invitados entran por QR, URL pública o PIN. El enlace copiado solo permite entrar como invitado; no concede privilegios de anfitrión ni acceso a secretos de otras sesiones. La credencial privada de reconexión se guarda en el dispositivo de cada participante y nunca viaja en URL, QR, historial ni logs.
+- Un jugador puede entrar mientras la sala está activa (lobby, turno abierto, pausa, resultado o espera de pregunta), haya plaza y su nombre no esté ocupado. En una sala finalizada o expirada la entrada se rechaza.
+- **Alta tardía**: es un jugador que entra después de iniciada la partida.
+  - Empieza con 0 aciertos y nunca recibe puntos ni porcentajes retroactivos de rondas anteriores.
+  - Si entra durante un **turno abierto** (también si está en pausa), no vota en esa ronda y no forma parte de los candidatos de esa ronda: no puede recibir votos ni ser elegido, y no se cuenta en el total de votos de esa ronda. Su primer turno elegible es la siguiente ronda.
+  - Si entra durante un **resultado**, **espera** o **lobby**, es elegible para la siguiente ronda cuando esta se abra.
+  - Puede aportar preguntas a la cola desde que entra, sea cual sea la fase activa.
+- **Baja o desconexión**:
+  - Un voto ya emitido permanece válido hasta el cierre aunque el jugador se desconecte o salga; no puede retirarse, solo sustituirse por otro voto del mismo jugador mientras siga siendo elegible para votar.
+  - Perder la conexión o salir no elimina los puntos ya ganados. La reconexión con la credencial privada restaura la sesión sin duplicar identidad ni voto. Un jugador que salió o quedó desconectado sigue figurando en la clasificación final con los aciertos que consiguió.
+  - Una ronda ya abierta no se cancela automáticamente por una baja; en una ronda ilimitada el anfitrión puede saltarla para no quedarse bloqueado.
+
+## Cola de preguntas
+
+- Orígenes de una pregunta:
+  1. **Catálogo base**: preguntas predefinidas en un orden de catálogo.
+  2. **Aporte del anfitrión**: pregunta enviada desde el móvil del anfitrión (sea jugador o director).
+  3. **Aporte de invitado**: pregunta enviada desde el móvil de un jugador invitado.
+- Los observadores no pueden aportar preguntas. Un aporte vacío o formado solo por espacios se rechaza; el límite de longitud y la normalización se fijan en el contrato de protocolo. Todos los aportes son anónimos: el autor no se envía a ningún cliente ni aparece en los logs, y el anfitrión tampoco puede consultar quién propuso cada pregunta.
+- **Cola colaborativa FIFO prioritaria**: hay dos carriles de pendientes.
+  1. **Preferente**: aportes del anfitrión y de invitados, mezclados en orden FIFO de llegada al servidor.
+  2. **Base**: preguntas restantes del catálogo, en su orden de catálogo.
+  El servidor elige siempre la siguiente pregunta del carril preferente si tiene alguna; solo cuando está vacío toma del carril base.
+- Ejemplo de orden: con una pregunta `A` activa y una pregunta de catálogo `B` pendiente, entran los aportes `X` y después `Y`. El orden de reproducción es `A → X → Y → B`.
+- Al abrirse una pregunta se **consume** y sale de su carril. Una pregunta consumida no vuelve automáticamente a la cola tras cerrar, saltar, descartar o finalizar. Los clientes nunca reciben las preguntas pendientes ni la siguiente pregunta: solo se publica la pregunta activa.
+- Si al cerrar, saltar o pulsar «Siguiente» no queda ninguna pregunta pendiente, la partida entra en **Espera de pregunta**: no se repite la última ni se avanza solo. El anfitrión o los invitados pueden aportar una pregunta; cuando exista, el anfitrión pulsa «Siguiente» para continuar, o puede finalizar. Una nueva aportación tampoco abre ronda por sí sola.
+
+## Turno abierto y votación
+
+- Al iniciar la partida o continuar desde un resultado, el servidor consume la siguiente pregunta de la cola y abre un turno con un identificador de ronda nuevo. En ese momento fija la lista de candidatos con los jugadores presentes en la sala (incluido el anfitrión si es jugador; nunca el anfitrión director ni los observadores). Un alta tardía posterior no entra en los candidatos ni en los votantes de esa ronda.
+- **Un solo voto por jugador y ronda**, incluido el **autovoto**: un jugador puede votarse a sí mismo. El voto solo puede ser por un candidato de la ronda actual; no se admiten votos a observadores, al anfitrión director, a no participantes ni a identificadores de rondas antiguas.
+- El voto es **modificable** mientras el turno esté abierto y no esté en pausa: cada voto válido nuevo sustituye al anterior y solo cuenta el último. Mensajes repetidos o el mismo voto reenviado no duplican el voto ni los puntos. Un voto que llega en el instante exacto del plazo o después se rechaza.
+- **Abstención**: es no emitir voto antes del cierre. No existe voto nulo ni retirada del voto emitido; quien ya votó solo puede cambiarlo por otro candidato. Quien se abstiene no suma al total de votos, no entra en el denominador de porcentajes y recibe 0 puntos en la ronda. Un alta tardía durante el turno abierto tampoco vota en esa ronda.
+- Los jugadores pueden aportar preguntas mientras el turno está abierto o en pausa; las aportaciones van al carril preferente.
+- El servidor fija el plazo y lo hace cumplir con su reloj. En rondas temporizadas el turno se cierra automáticamente al vencer; en rondas ilimitadas no hay vencimiento automático y el anfitrión decide el cierre. Un voto válido recibido antes del cierre cuenta; si el último voto coincide con el vencimiento, el servidor resuelve el cierre de forma atómica y solo existe un cierre y un resultado por ronda. Repetir un cierre o recibir mensajes tardíos no vuelve a puntuar ni a mostrar el podio.
+- **Privacidad del voto**: la elección y la confirmación de voto solo llegan al dispositivo del votante. Nunca se envían votos individuales al anfitrión, a la televisión, a otros jugadores ni a los logs. Hasta el cierre solo el votante conoce su elección.
+
+## Pausa, cierre y avance manual
+
+- **Pausa**: solo el anfitrión (jugador o director) puede pausar un turno abierto, también si es ilimitado. La pausa congela el tiempo restante y suspende la votación: no corren los plazos, no se cierra automáticamente la ronda y no se aceptan votos nuevos ni cambios de voto; los votos ya emitidos se conservan intactos. La pausa sobrevive a una recarga o reconexión del anfitrión y el resto de sesiones ve el estado en pausa.
+- **Reanudar**: solo el anfitrión; el turno continúa con exactamente el mismo tiempo restante que tenía al pausar. Por ejemplo, si quedaban 7 segundos y la pausa dura 20, al reanudar quedan 7 segundos. Reanudar no altera votos ni puntuaciones.
+- **Cierre temporizado**: el servidor cierra la ronda automáticamente al vencer el plazo configurado.
+- **Cierre de ronda ilimitada**: sin plazo automático, el anfitrión pulsa «Cerrar ronda» durante el turno abierto (no en pausa) para cerrar la votación, calcular puntos y entrar en el resultado.
+- **Saltar pregunta**: el anfitrión puede saltar la pregunta activa durante el turno abierto o en pausa. El salto descarta la ronda sin repartir puntos y sin mostrar podio, consume la pregunta activa y pasa a la siguiente pregunta pendiente si existe; si no hay pendiente, entra en espera de pregunta. El salto lo decide el anfitrión; ningún otro rol puede usarlo.
+- **Avance manual tras el podio**: al cerrar una ronda y revelar el podio, la partida no avanza sola ni por temporizador. El anfitrión pulsa «Siguiente» cuando quiere; si hay pregunta pendiente se abre el siguiente turno y el podio anterior desaparece por completo. Si la cola está vacía, se pasa a espera de pregunta. El anfitrión también puede finalizar desde el podio.
+
+## Resultados y podio
+
+- El cierre de una ronda (automático o manual en ilimitada) se calcula una sola vez. Sea `N` el número de votos válidos emitidos en la ronda; las abstenciones no suman a `N`.
+- **Cero votos (`N = 0`)**: no hay ganadores, no se reparten puntos y el podio queda vacío. No se divide entre cero ni se muestran nombres o porcentajes. La ronda espera igualmente el avance manual o la finalización del anfitrión.
+- **Con votos (`N > 0`)**:
+  - Sea `M` el máximo de votos recibidos por un candidato. El **conjunto ganador** está formado por todos los candidatos con exactamente `M` votos; un empate en cabeza incluye a todos los empatados.
+  - Cada jugador cuyo último voto sea para un candidato del conjunto ganador suma exactamente **1 punto** en esa ronda. Quien se abstuvo, votó a un no ganador o no era elegible suma 0. Los puntos se ganan por **acertar el voto**, no por recibir votos: ser el más votado no da puntos por sí mismo si el propio candidato no acertó con su voto. Nadie puede sumar dos veces por ronda.
+  - **Podio**: se consideran solo los candidatos con al menos un voto, ordenados por votos de mayor a menor y, en caso de empate, por orden de entrada a la sala (quien entró antes va primero). Se muestran como máximo las **3 primeras** entradas.
+  - **Porcentaje**: para cada entrada del podio se publica un porcentaje entero calculado como `suelo(votos × 100 / N + 0,5)` (redondeo al alza desde 0,5). Por el redondeo, los porcentajes mostrados pueden no sumar 100. Dos candidatos con los mismos votos muestran el mismo porcentaje.
+  - **Empate en cabeza**: todos los empatados a `M` son ganadores y los votantes de cualquiera de ellos suman su punto. El podio los muestra ordenados por orden de entrada y limitado a 3 nombres; si hay más de tres líderes empatados, los que quedan fuera de la visualización siguen siendo ganadores a efectos de puntos para quienes les votaron.
+  - **Empate al corte**: si hay empate en la posición de corte del tercer puesto, el orden de entrada a la sala decide qué nombre entra en el podio y cuál queda fuera de la visualización. El desempate visual no modifica los puntos, que solo dependen del conjunto ganador de cabeza.
+- El podio público contiene únicamente la pregunta, los nombres, los avatares y los porcentajes de sus hasta tres entradas. No contiene votos individuales, autores de preguntas, puntos, distribución completa, votos totales ni participantes fuera del podio.
+- Al pulsar «Siguiente», el podio anterior desaparece por completo al abrirse la siguiente pregunta.
+
+## Clasificación final
+
+- La clasificación se calcula y se muestra **solo al finalizar la partida**; nunca antes, ni en instantáneas, ni en mensajes de WebSocket, ni en el DOM. Durante la partida no hay marcador acumulado visible ni ranking provisional; solo existe el podio público de la ronda cerrada.
+- **Finalizar**: el anfitrión pulsa finalizar y confirma en un diálogo de confirmación. Cancelar el diálogo no cambia nada. Confirmar deja la partida en estado terminal:
+  - Si hay una ronda abierta o en pausa, se **descarta**: no reparte puntos, no muestra podio y sus votos se ignoran; la pregunta activa se consume y la cola pendiente se descarta.
+  - Si se finaliza durante un resultado ya revelado, los puntos de esa ronda ya cerrada se conservan.
+  - Los puntos de todas las rondas cerradas se mantienen.
+  - Tras finalizar no se admiten votos, aportes, pausas, avances, saltos ni nuevas entradas; la partida no se puede reanudar ni se ofrece revancha en la misma sala.
+- La clasificación final incluye exactamente una vez a todos los jugadores que entraron como jugadores (incluido el anfitrión jugador si lo hay, las altas tardías y quienes se desconectaron o salieron), con sus aciertos acumulados de rondas cerradas. Quedan excluidos el anfitrión director y los observadores. Un jugador con 0 aciertos también figura.
+- Orden de la clasificación: aciertos de mayor a menor. Los empates comparten la misma posición y se muestran en orden de entrada a la sala. No hay desempate por porcentaje, popularidad ni premios adicionales. Todos los roles (móviles, anfitrión y observadores) ven la misma clasificación final.
+- La pantalla final permanece visible en solo lectura hasta que la sala expira por inactividad.
+
+## Privacidad y anonimato
+
+- El servidor decide plazos, permisos, votos y puntuaciones; la lógica de dominio está separada del transporte. Los clientes solo reciben información pública o propia de su sesión.
+- Nunca se envían a ningún cliente ni se escriben en logs:
+  - votos individuales (el votante solo recibe la confirmación de su propio voto en su dispositivo);
+  - autores de preguntas;
+  - secretos de reconexión ajenos;
+  - preguntas pendientes o la siguiente pregunta;
+  - la distribución completa de votos ni marcadores o rankings antes del final.
+- El anfitrión tampoco puede ver votos individuales, autores ni secretos ajenos. Los observadores no tienen identidad de jugador ni acciones.
+- Los enlaces públicos, QR y PIN solo identifican la sala. Copiar un enlace no concede privilegios de anfitrión; la credencial privada de reconexión nunca viaja en URL, QR, historial ni logs.
+- Las pantallas están en español; el móvil táctil es la superficie prioritaria para jugar y dirigir y la televisión la superficie opcional de observación a distancia.
+
+## Ejemplos y salidas esperadas
+
+Los ejemplos compartidos viven en [testdata/partidas.json](../testdata/partidas.json) y son legibles desde Go y TypeScript:
+
+- Campos de cada partida: `id`, `descripcion`, `pregunta`, `jugadores` (orden de entrada), `votos` (solo los votos emitidos; un jugador ausente se abstiene) y `esperado`.
+- `esperado` contiene `total_votos` (votos válidos), `abstenciones` (en orden de entrada), `podio` (entradas con `nombre`, `votos` y `porcentaje`) y `puntos` (alineados con `jugadores`: 1 si acertó el conjunto ganador, 0 en otro caso).
+- El campo `votos` del podio es dato de prueba para verificar porcentajes y desempates; el podio público del juego solo muestra pregunta, nombres, avatares y porcentajes.
+
+| Caso (`id`) | Situación | Salida esperada |
+| --- | --- | --- |
+| `ejemplo_base` | Orden Héctor, María, Pablo, Laura, Carlos; votos María, María, Héctor, María, Pablo | Podio María 60 %, Héctor 20 %, Pablo 20 %; puntos 1/1/0/1/0 |
+| `empate_primero` | María y Pablo empatan a 2 votos sobre 5 | Ambos son ganadores; podio María 40 %, Pablo 40 %, Héctor 20 %; puntos 1/1/1/1/0 |
+| `empate_al_corte` | Doce votos repartidos 4/3/2/2/1; Carla y Diego empatan a 2 en el corte | Podio Ana 33 %, Bruno 25 %, Carla 17 % (Diego fuera por orden de entrada); puntos 1/1/1/1/0/0/0/0/0/0/0/0 |
+| `abstencion` | Laura y Carlos no votan; 3 votos válidos | Podio María 67 %, Pablo 33 %; abstenciones Laura y Carlos; puntos 1/0/1/0/0 |
+| `cero_votos` | Nadie vota antes del cierre | Sin ganador ni puntos; podio vacío; todas las personas se abstienen; puntos 0/0/0/0/0 |
+| `unanimidad` | Los cuatro jugadores votan a Carla | Podio Carla 100 %; puntos 1/1/1/1 |
+| `un_voto_por_candidato` | Cada uno de los cinco recibe un voto (20 % cada uno) | Podio Héctor, María y Pablo al 20 % por orden de entrada; los cinco votantes aciertan un líder empatado y suman 1 |
+
+La validación de este JSON y de los enlaces de la documentación se ejecuta en `make verify` mediante [testdata_test.go](../testdata_test.go), [docs_test.go](../docs_test.go) y [partidas.test.ts](../web/src/partidas.test.ts). Esta tarjeta no añade lógica de aplicación: solo documentación, ejemplos y comprobaciones de validez.
