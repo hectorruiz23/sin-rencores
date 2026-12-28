@@ -24,3 +24,11 @@ jobs:
       - run: cd web && npx playwright install --with-deps chromium
       - if: github.event_name == 'pull_request' || hashFiles('go.mod') != ''
         run: make verify && make scenario
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config
+      - run: docker buildx build --platform linux/arm64 -t sin-rencores:arm64 --load .
+      - run: test "$(docker image inspect sin-rencores:arm64 --format '{{.Architecture}}')" = arm64

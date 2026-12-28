@@ -1,0 +1,15 @@
+.git
+.github
+.gitignore
+build
+web/node_modules
+web/dist
+web/coverage
+web/.vite
+web/playwright-report
+web/test-results
+docs
+testdata
+*.md
+*_test.go
+**/*_test.go

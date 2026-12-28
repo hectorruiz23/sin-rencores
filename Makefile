@@ -3,7 +3,7 @@ GO ?= go
 NPM ?= npm
 BIN := build/sin-rencores
 
-.PHONY: verify scenario deps frontend build clean
+.PHONY: verify scenario deps frontend build build-arm64 clean
 
 web/node_modules/.ci-stamp: web/package.json web/package-lock.json
 	cd web && $(NPM) ci
@@ -24,6 +24,11 @@ verify: frontend
 	$(GO) test -race ./...
 	@mkdir -p build
 	$(GO) build -o $(BIN) .
+
+build-arm64: frontend
+	@mkdir -p build
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -trimpath -ldflags="-s -w" -o build/sin-rencores-linux-arm64 .
+	@file build/sin-rencores-linux-arm64
 
 scenario: build
 	$(GO) test -count=1 -v -run '^TestIntegracion' ./internal/dominio

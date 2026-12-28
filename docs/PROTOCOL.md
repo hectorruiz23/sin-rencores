@@ -105,7 +105,7 @@ El snapshot es el completo de la fase `lobby` para el rol del anfitrión; aquí 
 
 `GET /api/salas/{pin}/ws` — canal de tiempo real de una sesión ya existente.
 
-- Solo se acepta el upgrade desde el mismo origen que sirve la aplicación; un `Origin` ajeno se rechaza antes de abrir con `403` sin cuerpo JSON.
+- Solo se acepta el upgrade desde el mismo origen que sirve la aplicación; un `Origin` ajeno se rechaza antes de abrir con `403` sin cuerpo JSON. Detrás de un túnel o proxy que termina TLS y reenvía HTTP al servidor, el proxy debe conservar `Host` con el nombre público y enviar `X-Forwarded-Proto: https`; el servidor usa esa cabecera para aceptar el esquema `https` del `Origin` cuando no hay TLS directo, pero sigue exigiendo que el host coincida. La comprobación de origen no sustituye la autenticación por credencial.
 - La URL no lleva credenciales, query de sesión ni PIN secreto (el PIN ya es público). Tras el upgrade, el cliente debe enviar como **primer frame**:
 
 ```json

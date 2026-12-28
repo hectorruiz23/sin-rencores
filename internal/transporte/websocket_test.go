@@ -274,6 +274,36 @@ func comandoWS(id, nombre string, rondaID any, version int, datos map[string]any
 	}
 }
 
+func TestOrigenWebSocketDetrasDeTunelTLS(t *testing.T) {
+	casos := []struct {
+		nombre  string
+		origen  string
+		proto   string
+		permite bool
+	}{
+		{nombre: "http directo", origen: "http://salon.example", permite: true},
+		{nombre: "https con túnel", origen: "https://salon.example", proto: "https", permite: true},
+		{nombre: "https con túnel en mayúsculas", origen: "https://salon.example", proto: "HTTPS", permite: true},
+		{nombre: "https con cadena de proxies", origen: "https://salon.example", proto: "https, http", permite: true},
+		{nombre: "https sin túnel", origen: "https://salon.example", permite: false},
+		{nombre: "http con túnel https", origen: "http://salon.example", proto: "https", permite: false},
+		{nombre: "host ajeno con túnel", origen: "https://ajeno.example", proto: "https", permite: false},
+	}
+	for _, caso := range casos {
+		t.Run(caso.nombre, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "http://salon.example/api/salas/ABC123/ws", nil)
+			req.Host = "salon.example"
+			req.Header.Set("Origin", caso.origen)
+			if caso.proto != "" {
+				req.Header.Set("X-Forwarded-Proto", caso.proto)
+			}
+			if got := origenPermitidoWebSocket(req); got != caso.permite {
+				t.Fatalf("origenPermitidoWebSocket = %v, esperaba %v", got, caso.permite)
+			}
+		})
+	}
+}
+
 func TestWebSocketOrigenAutenticacionYRechazos(t *testing.T) {
 	e := nuevoEntornoPrueba(t, Opciones{TiempoAutenticacion: 120 * time.Millisecond})
 	srv := httptest.NewServer(e.handler)
