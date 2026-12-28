@@ -22,6 +22,7 @@ func TestDocumentacionEnlacesValidos(t *testing.T) {
 		"docs/GAME_RULES.md",
 		"docs/ARCHITECTURE.md",
 		"docs/PROTOCOL.md",
+		"docs/UX.md",
 		"testdata/partidas.json",
 		"testdata/protocol/alta.json",
 		"testdata/protocol/voto.json",
@@ -49,6 +50,7 @@ func TestDocumentacionEnlacesValidos(t *testing.T) {
 		"docs/GAME_RULES.md",
 		"docs/ARCHITECTURE.md",
 		"docs/PROTOCOL.md",
+		"docs/UX.md",
 	} {
 		if !strings.Contains(string(agents), "]("+destino+")") {
 			t.Errorf("AGENTS.md no enlaza %s", destino)
@@ -59,8 +61,8 @@ func TestDocumentacionEnlacesValidos(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listar Markdown: %v", err)
 	}
-	if len(markdowns) < 6 {
-		t.Fatalf("se esperaban al menos AGENTS.md, README.md y los cuatro documentos de docs/; encontrados %d", len(markdowns))
+	if len(markdowns) < 7 {
+		t.Fatalf("se esperaban al menos AGENTS.md, README.md y los cinco documentos de docs/; encontrados %d", len(markdowns))
 	}
 
 	for _, ruta := range markdowns {
