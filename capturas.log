@@ -1,0 +1,164 @@
+cd web && npm run build
+npm notice run sin-rencores-web@0.1.0 build
+npm notice run vite build
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 158 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.44 kB │ gzip:   0.28 kB
+dist/assets/vendas-D9GssNlg.svg        1.45 kB │ gzip:   0.51 kB
+dist/assets/ojo_morado-FDEyjZSi.svg    1.46 kB │ gzip:   0.57 kB
+dist/assets/tirita-CaV6JDkp.svg        1.49 kB │ gzip:   0.51 kB
+dist/assets/tirita-BjpOlU1k.svg        1.66 kB │ gzip:   0.55 kB
+dist/assets/vendas-DBnh54jK.svg        1.69 kB │ gzip:   0.56 kB
+dist/assets/vendas-CUZrEppl.svg        1.74 kB │ gzip:   0.58 kB
+dist/assets/ojo_morado-C8K8r_Wh.svg    1.75 kB │ gzip:   0.62 kB
+dist/assets/ojo_morado-cAgYkp_O.svg    1.75 kB │ gzip:   0.63 kB
+dist/assets/ojo_morado-CK1aujt2.svg    1.77 kB │ gzip:   0.62 kB
+dist/assets/vendas-axoRGIhY.svg        1.78 kB │ gzip:   0.56 kB
+dist/assets/tirita-15BQpxt7.svg        1.80 kB │ gzip:   0.56 kB
+dist/assets/tirita-qtKA6CkC.svg        1.82 kB │ gzip:   0.56 kB
+dist/assets/ojo_morado-vv-C8nDr.svg    1.84 kB │ gzip:   0.61 kB
+dist/assets/feliz-BikXRtgI.svg         1.85 kB │ gzip:   0.63 kB
+dist/assets/vendas-BnIndCaE.svg        1.88 kB │ gzip:   0.56 kB
+dist/assets/tirita-CX5u9BAW.svg        1.91 kB │ gzip:   0.61 kB
+dist/assets/ojo_morado-OKfxsDiS.svg    1.95 kB │ gzip:   0.66 kB
+dist/assets/vendas-Djh9YIz2.svg        1.97 kB │ gzip:   0.62 kB
+dist/assets/tirita-DypZk0Yt.svg        1.97 kB │ gzip:   0.61 kB
+dist/assets/ojo_morado-CRhjmWfJ.svg    2.00 kB │ gzip:   0.64 kB
+dist/assets/tirita-D6Lw8Kka.svg        2.02 kB │ gzip:   0.59 kB
+dist/assets/vendas-d5RbfLqC.svg        2.03 kB │ gzip:   0.58 kB
+dist/assets/ojo_morado-QL-Fu8ry.svg    2.03 kB │ gzip:   0.68 kB
+dist/assets/tirita-BMU3AmQ5.svg        2.03 kB │ gzip:   0.67 kB
+dist/assets/alma-CaQSDEHA.svg          2.04 kB │ gzip:   0.65 kB
+dist/assets/tirita-Xh4jLllg.svg        2.05 kB │ gzip:   0.62 kB
+dist/assets/vendas-CBXcPW_c.svg        2.06 kB │ gzip:   0.62 kB
+dist/assets/vendas-CkaMKzEz.svg        2.06 kB │ gzip:   0.59 kB
+dist/assets/ojo_morado-BMjWauRL.svg    2.12 kB │ gzip:   0.61 kB
+dist/assets/ojo_morado-D5xSKB_n.svg    2.12 kB │ gzip:   0.74 kB
+dist/assets/vendas-JucvpAjk.svg        2.13 kB │ gzip:   0.58 kB
+dist/assets/feliz-BedD7F56.svg         2.13 kB │ gzip:   0.70 kB
+dist/assets/ojo_morado-DxYeIdRr.svg    2.14 kB │ gzip:   0.64 kB
+dist/assets/tirita-C2E8mOtr.svg        2.14 kB │ gzip:   0.57 kB
+dist/assets/feliz-Bh8lx48o.svg         2.15 kB │ gzip:   0.69 kB
+dist/assets/ojo_morado-BGeSCFz9.svg    2.15 kB │ gzip:   0.75 kB
+dist/assets/ojo_morado-CH5wbnAa.svg    2.17 kB │ gzip:   0.71 kB
+dist/assets/vendas-DaKcLL0d.svg        2.17 kB │ gzip:   0.64 kB
+dist/assets/feliz-BB4EbbRR.svg         2.18 kB │ gzip:   0.67 kB
+dist/assets/tirita-UUtUWzwV.svg        2.18 kB │ gzip:   0.70 kB
+dist/assets/tirita-TeM6K-VQ.svg        2.19 kB │ gzip:   0.66 kB
+dist/assets/vendas-DqxXJOF1.svg        2.20 kB │ gzip:   0.59 kB
+dist/assets/vendas-B5QTIJ5S.svg        2.21 kB │ gzip:   0.65 kB
+dist/assets/vendas-Bm3EKvdK.svg        2.22 kB │ gzip:   0.58 kB
+dist/assets/feliz-Bp7Xz9rP.svg         2.25 kB │ gzip:   0.69 kB
+dist/assets/vendas-CbL7CO0d.svg        2.28 kB │ gzip:   0.64 kB
+dist/assets/ojo_morado-BreOvWvE.svg    2.29 kB │ gzip:   0.64 kB
+dist/assets/ojo_morado-zjS9l01V.svg    2.32 kB │ gzip:   0.65 kB
+dist/assets/feliz-DQ6smIft.svg         2.32 kB │ gzip:   0.71 kB
+dist/assets/alma-p1Q2CeD0.svg          2.33 kB │ gzip:   0.68 kB
+dist/assets/tirita-BdH1lrxx.svg        2.33 kB │ gzip:   0.60 kB
+dist/assets/alma-BRfLbMke.svg          2.33 kB │ gzip:   0.71 kB
+dist/assets/ojo_morado-UlgLe87w.svg    2.33 kB │ gzip:   0.70 kB
+dist/assets/tirita-DeDO3XYv.svg        2.33 kB │ gzip:   0.60 kB
+dist/assets/alma-CMaRsayf.svg          2.35 kB │ gzip:   0.71 kB
+dist/assets/tirita-EMo1iOmn.svg        2.36 kB │ gzip:   0.65 kB
+dist/assets/vendas-zhIlXH34.svg        2.36 kB │ gzip:   0.71 kB
+dist/assets/feliz-ChU8a_Pm.svg         2.40 kB │ gzip:   0.72 kB
+dist/assets/alma-V5Cx4Fhy.svg          2.40 kB │ gzip:   0.67 kB
+dist/assets/tirita-BEhNJ1RA.svg        2.41 kB │ gzip:   0.60 kB
+dist/assets/alma-Bty0ZEZU.svg          2.41 kB │ gzip:   0.71 kB
+dist/assets/feliz-D98PZAjP.svg         2.45 kB │ gzip:   0.70 kB
+dist/assets/alma-Dt-3bTTt.svg          2.48 kB │ gzip:   0.72 kB
+dist/assets/alma-CfReHRm2.svg          2.50 kB │ gzip:   0.74 kB
+dist/assets/alma-Vzi-oUvv.svg          2.54 kB │ gzip:   0.73 kB
+dist/assets/feliz-06mdJGju.svg         2.58 kB │ gzip:   0.69 kB
+dist/assets/feliz-Dke7qUQN.svg         2.58 kB │ gzip:   0.68 kB
+dist/assets/feliz-C0EReiCK.svg         2.61 kB │ gzip:   0.76 kB
+dist/assets/alma-D8akJZPv.svg          2.61 kB │ gzip:   0.68 kB
+dist/assets/feliz-DqgI8yt1.svg         2.62 kB │ gzip:   0.78 kB
+dist/assets/alma-CsioNGh5.svg          2.66 kB │ gzip:   0.80 kB
+dist/assets/alma-kNdIVSGa.svg          2.68 kB │ gzip:   0.69 kB
+dist/assets/feliz-C24zQJwx.svg         2.68 kB │ gzip:   0.71 kB
+dist/assets/feliz-CH30LITQ.svg         2.79 kB │ gzip:   0.74 kB
+dist/assets/feliz-BOXMfAnv.svg         2.79 kB │ gzip:   0.82 kB
+dist/assets/alma-fr1BoNnB.svg          2.80 kB │ gzip:   0.76 kB
+dist/assets/feliz-C9GdgSEw.svg         2.86 kB │ gzip:   0.77 kB
+dist/assets/alma-3MpB_57g.svg          2.87 kB │ gzip:   0.73 kB
+dist/assets/alma-Cf9rcD7Z.svg          2.90 kB │ gzip:   0.73 kB
+dist/assets/alma-dKj2-3gP.svg          3.24 kB │ gzip:   0.74 kB
+dist/assets/index-DFT26gQj.css        40.26 kB │ gzip:   8.03 kB
+dist/assets/index-C-_VFyzg.js        336.23 kB │ gzip: 102.81 kB
+
+✓ built in 142ms
+go build -tags escenario -o build/sin-rencores-escenario .
+cd web && PLAYWRIGHT_BIN="/home/hector/Projects/sin-rencores-runner-wt/mise-sr-31/build/sin-rencores-escenario" VISUAL_CAPTURAS_DIR="/home/hector/Projects/sin-rencores-runner-wt/mise-sr-31/build/capturas/entrega" npm run test:e2e -- e2e/visual.spec.ts e2e/escenario.spec.ts
+npm notice run sin-rencores-web@0.1.0 test:e2e
+npm notice run playwright test e2e/visual.spec.ts e2e/escenario.spec.ts
+
+Running 2 tests using 2 workers
+
+(node:3270) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:3269) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/29 00:04:17 transporte operacion=crear_sala estado=201 revision=1 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=2 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=3 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=4 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=5 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=6 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=7 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=8 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=9 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=10 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=11 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=12 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=13 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=14 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=15 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=16 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=17 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=18 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=19 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:17 transporte operacion=alta_jugador estado=201 revision=20 fase=lobby
+[WebServer] 2026/12/29 00:04:17 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:18 transporte operacion=alta_observador estado=201 revision=21 fase=lobby
+[WebServer] 2026/12/29 00:04:18 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:18 transporte operacion=crear_sala estado=201 revision=1 fase=lobby
+[WebServer] 2026/12/29 00:04:18 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:18 transporte operacion=alta_jugador estado=201 revision=2 fase=lobby
+[WebServer] 2026/12/29 00:04:18 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:19 transporte operacion=alta_jugador estado=201 revision=3 fase=lobby
+[WebServer] 2026/12/29 00:04:19 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:19 transporte operacion=alta_jugador estado=201 revision=4 fase=lobby
+[WebServer] 2026/12/29 00:04:19 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:19 transporte operacion=alta_observador estado=201 revision=5 fase=lobby
+[WebServer] 2026/12/29 00:04:19 transporte operacion=websocket estado=101
+  ✓  1 e2e/visual.spec.ts:507:1 › genera capturas reproducibles y revisa foco, legibilidad, empates, 20 participantes, textos largos y movimiento reducido (3.1s)
+[WebServer] 2026/12/29 00:04:24 transporte operacion=reanudar estado=200 revision=12 fase=resultado
+[WebServer] 2026/12/29 00:04:24 transporte operacion=websocket estado=101
+[WebServer] 2026/12/29 00:04:28 transporte operacion=reanudar estado=200 revision=20 fase=resultado
+[WebServer] 2026/12/29 00:04:28 transporte operacion=websocket estado=101
+  ✓  2 e2e/escenario.spec.ts:750:1 › partida de demostración: portada, pulla, cariño, pregunta propia neutra, empate, reconexión y final (13.5s)
+
+  2 passed (14.0s)
