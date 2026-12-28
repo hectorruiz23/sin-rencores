@@ -125,6 +125,12 @@ func (r *Registro) Cantidad() int {
 	return len(r.salas)
 }
 
+// Ahora devuelve la hora del reloj inyectado en el registro. El transporte la
+// usa para fechar los snapshots con la misma autoridad temporal que la sala.
+func (r *Registro) Ahora() time.Time {
+	return r.reloj.Ahora()
+}
+
 // Cerrar elimina todas las salas vivas, cancela sus temporizadores y cierra
 // sus suscripciones. Es idempotente y espera a que terminen sus goroutines.
 func (r *Registro) Cerrar() {

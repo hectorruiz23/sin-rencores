@@ -2,7 +2,7 @@
 
 Este documento fija el contrato de red y de mensajes de Sin Rencores: endpoints de creación, alta, reanudación y WebSocket; credenciales; comandos; snapshots; revisiones; tiempo, plazo y pausa; proyecciones por rol en cada fase; rechazos y reconexión. La arquitectura que lo sostiene está en [ARCHITECTURE.md](ARCHITECTURE.md), las reglas funcionales en [GAME_RULES.md](GAME_RULES.md), los recorridos y esquemas de interfaz en [UX.md](UX.md) y el alcance en [PRODUCT.md](PRODUCT.md).
 
-El contrato y sus ejemplos compartidos están definidos; la capa de salas en memoria ya implementa el registro, el ciclo de vida, los plazos y las suscripciones en `internal/salas`, pero **el transporte HTTP/WS aún no se implementa**: `make scenario` ejecuta el test integrado del dominio y sigue comprobando que `/api/...` no se captura con la SPA. El cálculo de puntuaciones, podio y clasificación final vive en el dominio. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
+El contrato y sus ejemplos compartidos están definidos. La capa de salas en memoria implementa el registro, el ciclo de vida, los plazos y las suscripciones en `internal/salas`; las proyecciones por rol viven en `internal/dominio/proyeccion.go`; y el transporte HTTP de creación, alta, observador y reanudación ya está implementado en `internal/transporte`, junto con la ruta pública SPA `/j/{pin}`. **El canal WebSocket todavía no está implementado** y se añadirá en tarjetas posteriores. El cálculo de puntuaciones, podio y clasificación final vive en el dominio. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
 
 ## Alcance y versionado
 
@@ -141,8 +141,19 @@ Los errores HTTP tienen este cuerpo uniforme:
 | `404` | `sala_no_encontrada` | PIN inexistente o sala expirada |
 | `413` | `cuerpo_demasiado_grande` | Cuerpo HTTP por encima del límite (16 KiB) |
 | `409` | `sala_llena`, `nombre_duplicado`, `partida_finalizada` | Conflicto con el estado de la sala |
+| `429` | `demasiadas_peticiones` | Límite de frecuencia por cliente superado; incluye `Retry-After` en segundos |
+| `500` | `error_interno` | Fallo interno inesperado; nunca incluye detalles privados |
+| `503` | `servicio_ocupado` | Cola interna de la sala saturada o registro cerrado; reintentable |
 
 El detalle de cada código, incluidos los errores de WebSocket, está en la [tabla de rechazos](#tabla-de-rechazos).
+
+### Validación, límites y logs del transporte HTTP
+
+- **Validación estricta:** todo cuerpo HTTP es un único objeto JSON UTF-8 sin campos desconocidos ni contenido extra. La ausencia de un campo obligatorio (incluidos `modalidad`, `nombre`, `avatar` y `perfil` en modalidad `anfitrion_jugador`) o un tipo incorrecto se rechaza con `400 formato_invalido`. Un valor presente pero inválido o incoherente (modalidad desconocida, `temporizador_s` fuera de `{15,30,45,60,null}`, `perfil` nulo en jugador o no nulo en director, nombre o avatar inválidos, `preguntas` incoherentes o texto propio vacío) se rechaza con `400 entrada_invalida`. Las peticiones rechazadas no modifican la sala ni crean una.
+- **Tamaño:** el cuerpo HTTP admite como máximo 16 KiB (16384 bytes, inclusive); por encima se rechaza con `413 cuerpo_demasiado_grande` antes de parsearlo o aplicarlo. `POST /api/salas/{pin}/reanudar` no lleva cuerpo: con una credencial válida, un cuerpo no vacío se rechaza con `400 formato_invalido`.
+- **Frecuencia:** los endpoints `POST /api/salas` y `POST /api/salas/{pin}/...` aplican una cubeta de fichas por IP de conexión (`RemoteAddr`): ráfaga de 120 peticiones y recarga de 10 peticiones por segundo. Al agotarla se responde `429 demasiadas_peticiones`, `reintentable: true`, con `Retry-After` en segundos; las peticiones rechazadas no alteran ninguna sala. No se confía en cabeceras de reenvío del cliente para identificar la IP.
+- **Ruta pública SPA:** `GET /j/{pin}` sirve la misma SPA que `/` (enlace público de invitación) sin consultar credenciales ni devolver secretos. Las rutas `/api/...` nunca caen en la SPA; un método distinto de `POST` en las rutas API conocidas responde `404` sin HTML.
+- **Logs redactados:** el transporte registra solo metadatos: operación (`crear_sala`, `alta_jugador`, `alta_observador`, `reanudar`), estado HTTP, código de rechazo, revisión y fase. Nunca escribe en logs el PIN completo, la ruta concreta con PIN, cabeceras, cuerpos, credenciales, votos, identidades ni textos de preguntas. Las credenciales se almacenan solo como huella SHA-256 asociada a sala, sesión y rol, con al menos 32 bytes aleatorios de `crypto/rand` en base64url tras el prefijo `sr_`.
 
 ## Credencial individual separada del PIN
 
@@ -342,6 +353,9 @@ Todos los rechazos dejan el estado de la sala sin cambios (salvo que el servidor
 | `version_invalida` | WS `error` | `version` negativa, no entera o mayor que la `revision` actual de la sala | No |
 | `no_autenticado` | WS `error` / cierre `4401` | Cualquier frame distinto de `autenticar` antes de autenticar, o comando antes de tener snapshot | No |
 | `cuerpo_demasiado_grande` | HTTP `413` / WS cierre `1009` | Cuerpo HTTP o frame por encima de 16 KiB | No |
+| `demasiadas_peticiones` | HTTP `429` | Cubeta de frecuencia por IP agotada en los endpoints HTTP de salas | Sí (al recargarse) |
+| `error_interno` | HTTP `500` | Fallo interno inesperado del servidor; sin detalles privados | Sí |
+| `servicio_ocupado` | HTTP `503` | Cola interna de la sala saturada o registro cerrado | Sí |
 
 Códigos de cierre WebSocket además de los anteriores: `4408` (tiempo de autenticación agotado), `4409` (conexión reemplazada por otra con la misma credencial), `1009` (mensaje demasiado grande), `1013`/cierre de saturación cuando la cola de salida de una conexión lenta se llena.
 
@@ -383,4 +397,4 @@ Los ficheros se validan con decodificación estricta (sin campos desconocidos), 
 - Go: [protocol_test.go](../protocol_test.go) recorre `testdata/protocol/` y usa los mismos tipos de mensaje que consumirá el servidor.
 - TypeScript: [protocolo.ts](../web/src/cliente/protocolo.ts) contiene los tipos y la validación estricta compartida por el cliente de sesión; [protocol.test.ts](../web/src/protocol.test.ts) importa los siete JSON y comprueba la misma estructura, los roles, las fases y las prohibiciones de privacidad, y [protocolo.test.ts](../web/src/cliente/protocolo.test.ts) valida con el mismo módulo las respuestas HTTP, los frames de servidor y los comandos usados por el cliente.
 
-`make verify` ejecuta ambos tests (`go test -race ./...` y Vitest) y la comprobación de enlaces de [docs_test.go](../docs_test.go); `make scenario` ejecuta primero el test integrado del dominio, [integracion_test.go](../internal/dominio/integracion_test.go), y después el recorrido del binario sin transporte de juego todavía. El transporte se implementará en tarjetas posteriores.
+`make verify` ejecuta ambos tests (`go test -race ./...` y Vitest), las pruebas HTTP del transporte en [internal/transporte/transporte_test.go](../internal/transporte/transporte_test.go), las de proyección en [internal/dominio/proyeccion_test.go](../internal/dominio/proyeccion_test.go) y la comprobación de enlaces de [docs_test.go](../docs_test.go); `make scenario` ejecuta primero el test integrado del dominio, [integracion_test.go](../internal/dominio/integracion_test.go), y después el recorrido del binario real, que ya incluye creación de sala, alta de jugador y observador, reanudación con credencial propia, rechazo de credencial ajena, cuerpo excesivo, ruta `/j/{pin}`, límites y logs redactados por HTTP. El canal WebSocket se implementará en tarjetas posteriores.

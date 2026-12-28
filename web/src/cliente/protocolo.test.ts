@@ -111,6 +111,40 @@ describe('protocolo compartido con los JSON de Go', () => {
     ).toBe('sala_llena')
   })
 
+  it('acepta el lobby vacío del anfitrión director recién creado', () => {
+    const base = altaJson.salida.cuerpo.snapshot
+    const controles = {
+      iniciar: false,
+      pausar: false,
+      reanudar: false,
+      saltar: false,
+      cerrar_ronda: false,
+      siguiente: false,
+      finalizar: false,
+    }
+    const director = {
+      ...base,
+      sala: { ...base.sala, modalidad: 'anfitrion_director', temporizador_s: null },
+      lobby: { jugadores: [] },
+      tu: {
+        ...base.tu,
+        rol: 'anfitrion_director',
+        jugador: null,
+        controles,
+      },
+    }
+    expect(leerSnapshot(director, 'director').lobby?.jugadores).toEqual([])
+    expect(() =>
+      leerSnapshot(
+        {
+          ...director,
+          sala: { ...director.sala, modalidad: 'anfitrion_jugador' },
+        },
+        'x',
+      ),
+    ).toThrow()
+  })
+
   it('rechaza campos desconocidos, tipos incorrectos, comandos entrantes y secretos mal formados', () => {
     expect(() => leerSnapshot({ ...altaJson.salida.cuerpo.snapshot, campo_extra: 1 }, 'x')).toThrow()
     expect(() =>

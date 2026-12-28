@@ -3,13 +3,21 @@ package main
 import (
 	"fmt"
 	"io/fs"
+	"log"
 	"net/http"
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/hectorruiz23/sin-rencores/internal/salas"
+	"github.com/hectorruiz23/sin-rencores/internal/transporte"
 )
 
 func newHandler(dist fs.FS) (http.Handler, error) {
+	return nuevoHandler(dist, salas.Nuevo(salas.Opciones{}), log.Default())
+}
+
+func nuevoHandler(dist fs.FS, registro *salas.Registro, logger *log.Logger) (http.Handler, error) {
 	index, err := fs.ReadFile(dist, "index.html")
 	if err != nil {
 		return nil, fmt.Errorf("leer index.html incrustado: %w", err)
@@ -23,6 +31,9 @@ func newHandler(dist fs.FS) (http.Handler, error) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", handleHealthz)
+	api := transporte.Nuevo(registro, transporte.Opciones{Logger: logger})
+	mux.Handle("/api", api)
+	mux.Handle("/api/", api)
 	mux.Handle("/", spa)
 	return mux, nil
 }

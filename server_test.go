@@ -83,6 +83,22 @@ func TestDeepRouteServesSPA(t *testing.T) {
 	}
 }
 
+func TestRutaPublicaPinSirveSPA(t *testing.T) {
+	handler := newTestHandler(t)
+	for _, target := range []string{"/j/K7M2QX", "/j/abc123"} {
+		rec := doRequest(t, handler, http.MethodGet, target)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d, esperaba 200", target, rec.Code)
+		}
+		if rec.Body.String() != testIndex {
+			t.Fatalf("GET %s no devolvió index.html", target)
+		}
+		if strings.Contains(rec.Body.String(), "sr_") {
+			t.Fatalf("GET %s no debe contener credenciales", target)
+		}
+	}
+}
+
 func TestStaticAssetIsServed(t *testing.T) {
 	handler := newTestHandler(t)
 	rec := doRequest(t, handler, http.MethodGet, "/assets/app.js")
@@ -99,7 +115,7 @@ func TestStaticAssetIsServed(t *testing.T) {
 
 func TestAPINotCapturedBySPA(t *testing.T) {
 	handler := newTestHandler(t)
-	for _, target := range []string{"/api", "/api/", "/api/salas", "/api/salas/ABC"} {
+	for _, target := range []string{"/api", "/api/", "/api/salas", "/api/salas/ABC", "/api/salas/K7M2QX/jugadores"} {
 		rec := doRequest(t, handler, http.MethodGet, target)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("GET %s = %d, esperaba 404", target, rec.Code)

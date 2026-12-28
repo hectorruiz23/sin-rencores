@@ -552,7 +552,7 @@ function validarSnapshot(snap: Snapshot): void {
       if (snap.plazo !== null || snap.ronda !== null || snap.resultado !== null || snap.clasificacion !== null) {
         throw new Error('snapshot de lobby con campos de otra fase')
       }
-      if (snap.lobby === null || snap.lobby.jugadores.length === 0) {
+      if (snap.lobby === null || (snap.lobby.jugadores.length === 0 && snap.sala.modalidad !== 'anfitrion_director')) {
         throw new Error('snapshot de lobby sin jugadores')
       }
       if (snap.lobby.jugadores.length > 20) {
