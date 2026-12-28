@@ -1002,6 +1002,76 @@ select {
   overflow-wrap: anywhere;
 }
 
+/* Revelación del podio */
+
+.podio {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.podio__lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background-color: var(--superficie);
+}
+
+.podio__entrada {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 64px;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--superficie-elevada);
+}
+
+.podio__entrada:last-child {
+  border-bottom: none;
+}
+
+.podio__avatar {
+  flex: 0 0 auto;
+}
+
+.podio__nombre {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.podio__porcentaje {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--texto);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.podio__vacio {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--borde);
+  border-radius: var(--radio);
+  background-color: var(--superficie);
+  color: var(--texto-secundario);
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
 /* Televisión y pantallas grandes (referencia 1920×1080) */
 
 @media (min-width: 1024px) {
@@ -1166,6 +1236,55 @@ select {
     line-height: 1.22;
   }
 
+  .podio__lista {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+
+  .podio__entrada {
+    flex: 0 1 28rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 1.5rem 1rem;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    background-color: var(--superficie);
+  }
+
+  .podio__entrada:last-child {
+    border-bottom: 1px solid var(--borde);
+  }
+
+  .podio__avatar {
+    width: 80px;
+    height: 80px;
+    font-size: 2rem;
+  }
+
+  .podio__nombre {
+    flex: 0 0 auto;
+    font-size: 28px;
+    text-align: center;
+  }
+
+  .podio__porcentaje {
+    margin-left: 0;
+    font-size: 64px;
+    line-height: 1;
+  }
+
+  .podio__vacio {
+    padding: 2rem;
+    font-size: 28px;
+  }
+
   .ronda-numero {
     font-size: 28px;
   }
@@ -1203,7 +1322,10 @@ select {
   .opcion-radio,
   .avatar-opcion,
   .tarjeta,
-  .sala-datos {
+  .sala-datos,
+  .podio__lista,
+  .podio__entrada,
+  .podio__vacio {
     border-color: ButtonText;
   }
 }

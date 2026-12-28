@@ -7,9 +7,11 @@ import pausaJson from '../../../testdata/protocol/pausa.json'
 import resultadoJson from '../../../testdata/protocol/resultado.json'
 import finalJson from '../../../testdata/protocol/final.json'
 import votoJson from '../../../testdata/protocol/voto.json'
+import partidasJson from '../../../testdata/partidas.json'
 import {
   leerRespuestaSesion,
   leerSnapshot,
+  type Rol,
   type Snapshot,
   type Tu,
 } from '../cliente/protocolo'
@@ -482,6 +484,101 @@ describe('papeleta móvil, progreso agregado y TV', () => {
 })
 
 
+type PartidaFixture = {
+  id: string
+  pregunta: string
+  jugadores: string[]
+  esperado: {
+    podio: Array<{ nombre: string; porcentaje: number }>
+  }
+}
+
+const PARTIDAS = (partidasJson as { partidas: PartidaFixture[] }).partidas
+
+const AVATARES_POR_NOMBRE: Record<string, string> = {
+  Héctor: 'zorro',
+  María: 'lechuza',
+  Pablo: 'oso',
+  Laura: 'tortuga',
+  Carlos: 'gato',
+  Ana: 'gato',
+  Bruno: 'buho',
+  Carla: 'tortuga',
+  Diego: 'osa',
+  Elena: 'zorrito',
+  Félix: 'lechuza',
+  Gema: 'gato',
+  Hugo: 'oso',
+  Irene: 'tortuga',
+  Jon: 'buho',
+  Kira: 'osa',
+  Luis: 'zorro',
+}
+
+function avatarPara(nombre: string): string {
+  return AVATARES_POR_NOMBRE[nombre] ?? 'gato'
+}
+
+function resultadoDeFixture(id: string, rol: Rol): Snapshot {
+  const partida = PARTIDAS.find((candidata) => candidata.id === id)
+  if (!partida) throw new Error(`No existe la partida ${id} en testdata/partidas.json`)
+  const snapshot = clonar(SNAPSHOT_RESULTADO)
+  snapshot.fase = 'resultado'
+  snapshot.sala = {
+    ...snapshot.sala,
+    modalidad: 'anfitrion_jugador',
+    temporizador_s: null,
+  }
+  snapshot.plazo = null
+  snapshot.progreso = null
+  snapshot.pausa = { activa: false, desde: null }
+  snapshot.lobby = null
+  snapshot.ronda = null
+  snapshot.clasificacion = null
+  snapshot.resultado = {
+    pregunta: partida.pregunta,
+    podio: partida.esperado.podio.map((entrada) => ({
+      nombre: entrada.nombre,
+      avatar: avatarPara(entrada.nombre),
+      porcentaje: entrada.porcentaje,
+    })),
+  }
+  snapshot.tu = {
+    rol,
+    jugador:
+      rol === 'anfitrion_jugador'
+        ? { id: 'j-hector', nombre: 'Héctor', avatar: 'zorro' }
+        : rol === 'jugador'
+          ? { id: 'j-maria', nombre: 'María', avatar: 'lechuza' }
+          : null,
+    voto: null,
+    puede_votar: false,
+    puede_aportar: rol !== 'observador',
+    controles:
+      rol === 'anfitrion_jugador' || rol === 'anfitrion_director'
+        ? { ...CONTROLES_APAGADOS, siguiente: true, finalizar: true }
+        : null,
+  }
+  return snapshot
+}
+
+function textoAccesible(elemento: Element): string {
+  const partes: string[] = []
+  const recorrer = (nodo: Node) => {
+    if (nodo.nodeType === 3) {
+      const texto = (nodo.textContent ?? '').replace(/\s+/g, ' ').trim()
+      if (texto !== '') partes.push(texto)
+      return
+    }
+    if (nodo.nodeType !== 1) return
+    const actual = nodo as Element
+    if (actual.getAttribute('aria-hidden') === 'true') return
+    for (const hijo of Array.from(actual.childNodes)) recorrer(hijo)
+  }
+  recorrer(elemento)
+  return partes.join(' ')
+}
+
 function resultadoOk(snapshot: Snapshot) {
   return {
     ok: true as const,
@@ -719,3 +816,248 @@ describe('controles de dirección del anfitrión', () => {
     expect(onReintentar).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('revelación del podio', () => {
+  const casos: Array<{
+    id: string
+    entradas: Array<[string, number]>
+    excluidos: string[]
+  }> = [
+    {
+      id: 'ejemplo_base',
+      entradas: [
+        ['María', 60],
+        ['Héctor', 20],
+        ['Pablo', 20],
+      ],
+      excluidos: ['Laura', 'Carlos'],
+    },
+    {
+      id: 'unanimidad',
+      entradas: [['Carla', 100]],
+      excluidos: ['Ana', 'Bruno', 'Diego'],
+    },
+    {
+      id: 'abstencion',
+      entradas: [
+        ['María', 67],
+        ['Pablo', 33],
+      ],
+      excluidos: ['Héctor', 'Laura', 'Carlos'],
+    },
+    {
+      id: 'empate_al_corte',
+      entradas: [
+        ['Ana', 33],
+        ['Bruno', 25],
+        ['Carla', 17],
+      ],
+      excluidos: [
+        'Diego',
+        'Elena',
+        'Félix',
+        'Gema',
+        'Hugo',
+        'Irene',
+        'Jon',
+        'Kira',
+        'Luis',
+      ],
+    },
+    {
+      id: 'cero_votos',
+      entradas: [],
+      excluidos: ['Héctor', 'María', 'Pablo', 'Laura', 'Carlos'],
+    },
+  ]
+
+  for (const caso of casos) {
+    it(`con el fixture ${caso.id} muestra solo el podio agregado y respeta empates y ceros`, () => {
+      const snapshot = resultadoDeFixture(caso.id, 'anfitrion_jugador')
+      const vista = render(<VistaSesion {...props(snapshot)} />)
+      const podio = screen.getByRole('region', { name: 'Podio' })
+      const pregunta = snapshot.resultado?.pregunta ?? ''
+      expect(within(podio).getByText(pregunta, { exact: true })).toBeTruthy()
+      expect(within(podio).queryByRole('button')).toBeNull()
+      expect(within(podio).queryByRole('link')).toBeNull()
+      expect(within(podio).queryByRole('textbox')).toBeNull()
+      expect(within(podio).queryByRole('img')).toBeNull()
+      expect(podio.querySelector('svg, canvas, input, textarea, select')).toBeNull()
+      expect(podio.getAttribute('aria-live')).toBe('polite')
+
+      const textoPodio = textoAccesible(podio)
+      expect(textoPodio).not.toMatch(
+        /aciertos|puntos|medalla|recuento|autor|privado|\bvotos\b/i,
+      )
+      expect(textoPodio).not.toMatch(/[🥇🥈🥉]/)
+
+      if (caso.entradas.length === 0) {
+        expect(within(podio).queryByRole('list', { name: 'Podio' })).toBeNull()
+        expect(within(podio).getByText('Nadie votó en esta ronda.')).toBeTruthy()
+        expect(textoPodio).not.toContain('%')
+        expect(textoPodio).toBe(`${pregunta} Nadie votó en esta ronda.`)
+      } else {
+        const lista = within(podio).getByRole('list', { name: 'Podio' })
+        const filas = within(lista).getAllByRole('listitem')
+        expect(filas).toHaveLength(caso.entradas.length)
+        const porcentajes = within(lista)
+          .getAllByText(/\d+ %/)
+          .map((nodo) => nodo.textContent)
+        expect(porcentajes).toEqual(
+          caso.entradas.map(([, porcentaje]) => `${porcentaje} %`),
+        )
+        expect(textoPodio).toBe(
+          [
+            pregunta,
+            ...caso.entradas.map(
+              ([nombre, porcentaje]) => `${nombre} ${porcentaje} %`,
+            ),
+          ].join(' '),
+        )
+        caso.entradas.forEach(([nombre, porcentaje], indice) => {
+          const fila = filas[indice]
+          expect(fila?.className).toBe('podio__entrada')
+          expect(textoAccesible(fila!)).toBe(`${nombre} ${porcentaje} %`)
+          expect(fila?.textContent).toContain(nombre)
+          expect(within(fila!).getByText(`${porcentaje} %`).className).toBe(
+            'podio__porcentaje',
+          )
+          expect(porcentaje).toBeGreaterThan(0)
+        })
+        const clasesPorcentaje = new Set(
+          porcentajes.map(
+            (_, indice) =>
+              within(filas[indice]!).getByText(/\d+ %/).className,
+          ),
+        )
+        expect(clasesPorcentaje.size).toBe(1)
+      }
+
+      for (const excluido of caso.excluidos) {
+        expect(textoPodio).not.toContain(excluido)
+        expect(podio.getAttribute('aria-label') ?? '').not.toContain(excluido)
+        expect(
+          Array.from(podio.querySelectorAll('[aria-label], [title], [alt]'))
+            .map((nodo) =>
+              [
+                nodo.getAttribute('aria-label'),
+                nodo.getAttribute('title'),
+                nodo.getAttribute('alt'),
+              ].join(' '),
+            )
+            .join(' '),
+        ).not.toContain(excluido)
+      }
+
+      const controles = screen.getByRole('region', {
+        name: 'Controles de dirección',
+      })
+      expect(podio.contains(controles)).toBe(false)
+      expect(
+        screen.getByRole('button', { name: 'Aportar pregunta' }),
+      ).toBeTruthy()
+      expect(podio.contains(screen.getByRole('button', { name: 'Aportar pregunta' }))).toBe(false)
+      expect(document.querySelector('svg.codigo-qr')).toBeNull()
+      vista.unmount()
+    })
+  }
+
+  it('presenta la misma revelación en móvil y TV sin controles en la TV', () => {
+    const textos: string[] = []
+    const roles: Rol[] = ['anfitrion_jugador', 'jugador', 'observador']
+    for (const rol of roles) {
+      const snapshot = resultadoDeFixture('empate_al_corte', rol)
+      const vista = render(
+        <VistaSesion {...props(snapshot)} />,
+      )
+      const podio = screen.getByRole('region', { name: 'Podio' })
+      textos.push(textoAccesible(podio))
+      expect(
+        dentroDePodio(within(podio).getAllByRole('listitem')),
+      ).toEqual([
+        'Ana 33 %',
+        'Bruno 25 %',
+        'Carla 17 %',
+      ])
+      const porcentajes = within(podio).getAllByText(/\d+ %/)
+      expect(new Set(porcentajes.map((nota) => nota.className)).size).toBe(1)
+      if (rol === 'observador') {
+        expect(screen.queryByRole('button')).toBeNull()
+        expect(screen.queryByRole('link')).toBeNull()
+        expect(screen.queryByRole('textbox')).toBeNull()
+        expect(screen.queryByRole('img')).toBeNull()
+        expect(
+          screen.queryByRole('region', { name: 'Controles de dirección' }),
+        ).toBeNull()
+        expect(screen.queryByText(/Aportar pregunta/)).toBeNull()
+        expect(textoAccesible(document.body)).not.toMatch(
+          /Diego|Elena|Félix|Gema|Hugo|Irene|Jon|Kira|Luis|QR/,
+        )
+        expect(textoAccesible(document.body)).not.toMatch(
+          /aciertos|puntos|recuento|privado|\bvotos\b/i,
+        )
+      } else if (rol === 'jugador') {
+        expect(
+          screen.queryByRole('region', { name: 'Controles de dirección' }),
+        ).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Siguiente' })).toBeNull()
+        expect(screen.getByRole('button', { name: 'Aportar pregunta' })).toBeTruthy()
+      } else {
+        const controles = screen.getByRole('region', {
+          name: 'Controles de dirección',
+        })
+        expect(podio.contains(controles)).toBe(false)
+        expect(within(controles).getByRole('button', { name: 'Siguiente' })).toBeTruthy()
+      }
+      vista.unmount()
+    }
+    expect(new Set(textos).size).toBe(1)
+  })
+
+  it('nunca avanza solo y la siguiente pregunta elimina la revelación anterior', async () => {
+    vi.useFakeTimers()
+    const snapshot = resultadoDeFixture('ejemplo_base', 'anfitrion_jugador')
+    const onSiguiente = vi.fn(async () => resultadoOk(snapshot))
+    const base = props(snapshot)
+    const vista = render(
+      <VistaSesion {...base} onSiguiente={onSiguiente} />,
+    )
+    await act(async () => {
+      vi.advanceTimersByTime(120_000)
+    })
+    expect(onSiguiente).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('heading', { name: 'Resultado de la ronda' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Podio' })).toBeTruthy()
+
+    vi.useRealTimers()
+    const usuario = userEvent.setup()
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(onSiguiente).toHaveBeenCalledTimes(1)
+
+    const siguiente = clonar(SNAPSHOT_TURNO)
+    siguiente.revision = snapshot.revision + 1
+    siguiente.ronda = {
+      id: 'r-2',
+      numero: 2,
+      pregunta: '¿Cuál es la siguiente pregunta?',
+      candidatos: SNAPSHOT_TURNO.ronda?.candidatos ?? [],
+    }
+    vista.rerender(<VistaSesion {...props(siguiente)} />)
+    expect(
+      screen.getByRole('heading', { name: 'Ronda en curso' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Podio' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Podio' })).toBeNull()
+    expect(
+      screen.queryByText(snapshot.resultado?.pregunta ?? ''),
+    ).toBeNull()
+    expect(screen.getByText('¿Cuál es la siguiente pregunta?')).toBeTruthy()
+    expect(screen.queryByText(/\d+ %/)).toBeNull()
+  })
+})
+
+function dentroDePodio(filas: HTMLElement[]): string[] {
+  return filas.map((fila) => textoAccesible(fila))
+}

@@ -13,6 +13,7 @@ import {
   Lista,
   ListaCandidatosPasiva,
   Papeleta,
+  Podio,
   ProgresoVotos,
   Temporizador,
   type ResultadoEnvioPregunta,
@@ -481,20 +482,10 @@ export function VistaSesion({
       if (!resultado) return null
       return (
         <>
-          <p className="pregunta-activa">{resultado.pregunta}</p>
-          <Lista titulo="Podio" etiqueta="Podio">
-            {resultado.podio.map((entrada) => (
-              <ElementoLista
-                key={`${entrada.nombre}-${entrada.porcentaje}`}
-                avatar={entrada.avatar}
-                nombre={entrada.nombre}
-                marca={`${entrada.porcentaje} %`}
-              />
-            ))}
-          </Lista>
-          {resultado.podio.length === 0 && (
-            <p className="notice">Nadie votó en esta ronda.</p>
-          )}
+          <Podio
+            pregunta={resultado.pregunta}
+            entradas={resultado.podio}
+          />
           {controlesAnfitrion}
           {compositor()}
         </>
