@@ -2,7 +2,7 @@
 
 Este documento fija el contrato de red y de mensajes de Sin Rencores: endpoints de creación, alta, reanudación y WebSocket; credenciales; comandos; snapshots; revisiones; tiempo, plazo y pausa; proyecciones por rol en cada fase; rechazos y reconexión. La arquitectura que lo sostiene está en [ARCHITECTURE.md](ARCHITECTURE.md), las reglas funcionales en [GAME_RULES.md](GAME_RULES.md), los recorridos y esquemas de interfaz en [UX.md](UX.md) y el alcance en [PRODUCT.md](PRODUCT.md).
 
-Esta tarjeta define el contrato y sus ejemplos compartidos, pero **no implementa todavía el transporte**: `make scenario` sigue comprobando que `/api/...` no se captura con la SPA. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
+El contrato y sus ejemplos compartidos están definidos, pero **el transporte aún no se implementa**: `make scenario` sigue comprobando que `/api/...` no se captura con la SPA. El cálculo de puntuaciones, podio y clasificación final vive en el dominio. Los ejemplos de `testdata/protocol/` son la fuente ejecutable del contrato y se validan desde Go y TypeScript en `make verify`.
 
 ## Alcance y versionado
 
@@ -383,4 +383,4 @@ Los ficheros se validan con decodificación estricta (sin campos desconocidos), 
 - Go: [protocol_test.go](../protocol_test.go) recorre `testdata/protocol/` y usa los mismos tipos de mensaje que consumirá el servidor.
 - TypeScript: [protocol.test.ts](../web/src/protocol.test.ts) importa los siete JSON y comprueba la misma estructura, los roles, las fases y las prohibiciones de privacidad.
 
-`make verify` ejecuta ambos tests (`go test -race ./...` y Vitest) y la comprobación de enlaces de [docs_test.go](../docs_test.go); `make scenario` sigue siendo el recorrido del binario sin transporte de juego todavía. No se implementa transporte en esta tarjeta.
+`make verify` ejecuta ambos tests (`go test -race ./...` y Vitest) y la comprobación de enlaces de [docs_test.go](../docs_test.go); `make scenario` sigue siendo el recorrido del binario sin transporte de juego todavía. El transporte se implementará en tarjetas posteriores.

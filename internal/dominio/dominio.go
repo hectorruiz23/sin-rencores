@@ -328,9 +328,9 @@ type EntradaPodio struct {
 	Porcentaje int
 }
 
-// Resultado es la salida de una ronda cerrada. El cálculo del podio y de los
-// aciertos corresponde a la tarjeta de puntuación; mientras tanto se conservan
-// los votos finales en un mapa privado para no exponerlos.
+// Resultado es la salida de una ronda cerrada. El podio y los aciertos se
+// calculan una sola vez al cerrar; los votos finales se conservan en un mapa
+// privado solo para verificar el cálculo, nunca se serializan ni se proyectan.
 type Resultado struct {
 	Pregunta string
 	Podio    []EntradaPodio
@@ -808,18 +808,93 @@ func (e Estado) cerrarPorPlazoYRechazar() Transicion {
 func (e Estado) cerrarRondaPorPlazo() Transicion {
 	n := e.clonar()
 	n.Revision++
+	rondaID := n.cerrarRondaActual()
+	return aceptar(n, Evento{
+		Tipo: EventoRondaCerrada, Revision: n.Revision, Fase: n.Fase, RondaID: rondaID,
+	})
+}
+
+// cerrarRondaActual puntúa y monta el podio de la ronda abierta una sola vez.
+// Cada votante cuyo último voto es para cualquier candidato del conjunto con
+// más votos suma exactamente 1; recibir votos no puntúa por sí mismo. El podio
+// público muestra como máximo 3 candidatos con algún voto, ordenados por votos
+// reales descendentes y, en empate, por orden de entrada (ronda.Candidatos ya
+// está congelado en orden de entrada). El porcentaje es
+// suelo(votos*100/N + 0,5), calculado con enteros; con N=0 el podio queda vacío.
+func (n *Estado) cerrarRondaActual() string {
 	ronda := n.Ronda
+	conteos := make(map[string]int, len(ronda.Candidatos))
+	totalVotos := 0
+	maximo := 0
+	for _, candidatoID := range ronda.votos {
+		conteos[candidatoID]++
+		totalVotos++
+	}
+	for _, votos := range conteos {
+		if votos > maximo {
+			maximo = votos
+		}
+	}
+
+	podio := make([]EntradaPodio, 0)
+	if totalVotos > 0 {
+		for votanteID, candidatoID := range ronda.votos {
+			if conteos[candidatoID] == maximo {
+				n.sumarAcierto(votanteID)
+			}
+		}
+		orden := append([]string(nil), ronda.Candidatos...)
+		sort.SliceStable(orden, func(i, j int) bool {
+			return conteos[orden[i]] > conteos[orden[j]]
+		})
+		for _, candidatoID := range orden {
+			votos := conteos[candidatoID]
+			if votos == 0 {
+				continue
+			}
+			jugador, ok := n.BuscarJugador(candidatoID)
+			if !ok {
+				continue
+			}
+			podio = append(podio, EntradaPodio{
+				JugadorID:  jugador.ID,
+				Nombre:     jugador.Nombre,
+				Avatar:     jugador.Avatar,
+				Porcentaje: porcentajePodio(votos, totalVotos),
+			})
+			if len(podio) == 3 {
+				break
+			}
+		}
+	}
+
 	n.Resultado = &Resultado{
 		Pregunta: ronda.Pregunta,
-		Podio:    make([]EntradaPodio, 0),
+		Podio:    podio,
 		votos:    copiarVotos(ronda.votos),
 	}
 	n.Ronda = nil
 	n.Fase = FaseResultado
 	n.limpiarReloj()
-	return aceptar(n, Evento{
-		Tipo: EventoRondaCerrada, Revision: n.Revision, Fase: n.Fase, RondaID: ronda.ID,
-	})
+	return ronda.ID
+}
+
+func (n *Estado) sumarAcierto(jugadorID string) {
+	for i := range n.Jugadores {
+		if n.Jugadores[i].ID == jugadorID {
+			n.Jugadores[i].Aciertos++
+			return
+		}
+	}
+}
+
+// porcentajePodio implementa suelo(votos*100/total + 0,5) con aritmética
+// entera, es decir, redondeo al alza desde 0,5 sin redondeo bancario.
+func porcentajePodio(votos, total int) int {
+	if total <= 0 {
+		return 0
+	}
+	return (votos*200 + total) / (2 * total)
 }
 
 func (e Estado) pausar(ahora time.Time) Transicion {
@@ -1071,17 +1146,9 @@ func (e Estado) saltarPregunta(ahora time.Time) Transicion {
 func (e Estado) cerrarRonda() Transicion {
 	n := e.clonar()
 	n.Revision++
-	ronda := n.Ronda
-	n.Resultado = &Resultado{
-		Pregunta: ronda.Pregunta,
-		Podio:    make([]EntradaPodio, 0),
-		votos:    copiarVotos(ronda.votos),
-	}
-	n.Ronda = nil
-	n.Fase = FaseResultado
-	n.limpiarReloj()
+	rondaID := n.cerrarRondaActual()
 	return aceptar(n, Evento{
-		Tipo: EventoRondaCerrada, Revision: n.Revision, Fase: n.Fase, RondaID: ronda.ID,
+		Tipo: EventoRondaCerrada, Revision: n.Revision, Fase: n.Fase, RondaID: rondaID,
 	})
 }
 
