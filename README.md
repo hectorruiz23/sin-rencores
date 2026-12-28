@@ -1,6 +1,6 @@
 # Sin Rencores
 
-Juego presencial de votación anónima para móvil y televisión. Go sirve la aplicación y los recursos compilados desde un único ejecutable; la interfaz es una SPA de React y TypeScript dentro de `web/`. Las salas son efímeras. El alcance y las reglas están en [docs/PRODUCT.md](docs/PRODUCT.md) y [docs/GAME_RULES.md](docs/GAME_RULES.md); los ejemplos compartidos, en [testdata/partidas.json](testdata/partidas.json). Todavía no hay lógica de juego.
+Juego presencial de votación anónima para móvil y televisión. Go sirve la aplicación y los recursos compilados desde un único ejecutable; la interfaz es una SPA de React y TypeScript dentro de `web/`. Las salas son efímeras. El alcance y las reglas están en [docs/PRODUCT.md](docs/PRODUCT.md) y [docs/GAME_RULES.md](docs/GAME_RULES.md); la arquitectura y el contrato de mensajes, en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/PROTOCOL.md](docs/PROTOCOL.md); los ejemplos compartidos, en [testdata/partidas.json](testdata/partidas.json) y [testdata/protocol/alta.json](testdata/protocol/alta.json) (y el resto de casos de `testdata/protocol/`). Todavía no hay lógica de juego ni transporte de salas.
 
 ## Requisitos
 
@@ -22,7 +22,7 @@ El binario escucha por defecto en `:8080`; `-addr` o la variable `ADDR` cambian 
 - `GET /healthz` responde `200` con `{"status":"ok"}`.
 - `/` y cualquier ruta profunda de la SPA (por ejemplo `/sala/ABC/ronda/2`) sirven `index.html`.
 - Los recursos reales de `/assets/` se sirven desde el build incrustado.
-- `/api` y `/api/...` no se capturan con la SPA: hoy responden `404`.
+- `/api` y `/api/...` no se capturan con la SPA: hoy responden `404`. El contrato de los endpoints de salas está en [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 Para desarrollar la interfaz con recarga en caliente:
 
@@ -41,7 +41,7 @@ make verify
 make scenario
 ```
 
-- `make verify`: instala con `npm ci`, compila el frontend con Vite antes de incrustarlo con `go:embed`, ejecuta Vitest (que valida `testdata/partidas.json` desde TypeScript), comprueba tipos con TypeScript estricto (`tsc --noEmit`), pasa `go test -race ./...` (que valida `testdata/partidas.json` y los enlaces de la documentación desde Go) y genera `build/sin-rencores`.
+- `make verify`: instala con `npm ci`, compila el frontend con Vite antes de incrustarlo con `go:embed`, ejecuta Vitest (que valida `testdata/partidas.json` y los siete casos de `testdata/protocol/` desde TypeScript), comprueba tipos con TypeScript estricto (`tsc --noEmit`), pasa `go test -race ./...` (que valida `testdata/partidas.json`, `testdata/protocol/` y los enlaces de la documentación desde Go) y genera `build/sin-rencores`.
 - `make scenario`: construye lo necesario si hace falta, arranca `build/sin-rencores` en un puerto efímero, comprueba `/healthz`, el HTML de la SPA, un recurso real del build, una ruta profunda, que `/api` no se captura, y termina el proceso al acabar. Falla con código distinto de cero ante cualquier regresión.
 
 `build/`, `web/dist/` y `web/node_modules/` son artefactos ignorados por git.
@@ -52,8 +52,11 @@ make scenario
 - `server.go`: rutas, `/healthz`, estáticos y caída a `index.html` para la SPA.
 - `docs/PRODUCT.md`: alcance, roles, exclusiones, ciclo de vida y valores iniciales revisables.
 - `docs/GAME_RULES.md`: reglas detalladas, tabla de fases y acciones por rol y salidas esperadas.
+- `docs/ARCHITECTURE.md`: motor Go sin red, una cola de eventos por sala, reloj inyectable, proyecciones por rol y privacidad.
+- `docs/PROTOCOL.md`: endpoints HTTP/WS, credencial separada del PIN, comandos, snapshots, fases, rechazos y reconexión.
 - `testdata/partidas.json`: ejemplos de rondas con salidas esperadas, legibles desde Go y TypeScript.
-- `testdata_test.go` y `docs_test.go`: validación del JSON compartido y de los enlaces Markdown.
-- `web/`: aplicación React + TypeScript (estricto) + Vite con `package-lock.json`; `web/src/partidas.test.ts` valida los mismos ejemplos desde TypeScript.
+- `testdata/protocol/`: ejemplos JSON de alta, voto, cambio, pausa, error, resultado y final, legibles desde Go y TypeScript.
+- `testdata_test.go`, `protocol_test.go` y `docs_test.go`: validación estricta del JSON compartido, del contrato de protocolo y de los enlaces Markdown.
+- `web/`: aplicación React + TypeScript (estricto) + Vite con `package-lock.json`; `web/src/partidas.test.ts` y `web/src/protocol.test.ts` validan los mismos ejemplos desde TypeScript.
 - `scripts/scenario.sh`: recorrido de integración del binario.
 - `.github/workflows/tests.yml`: job `tests`, que ejecuta `make verify && make scenario`.

@@ -83,6 +83,8 @@ Estos son valores iniciales y revisables: se fijan aquí para las primeras entre
 ## Documentación relacionada
 
 - [Reglas del juego](GAME_RULES.md)
+- [Arquitectura](ARCHITECTURE.md)
+- [Protocolo de red y mensajes](PROTOCOL.md)
 - [Ejemplos de rondas con salidas esperadas](../testdata/partidas.json)
 - [Instrucciones para agentes del repositorio](../AGENTS.md)
 - [Guía de desarrollo y comprobaciones](../README.md)

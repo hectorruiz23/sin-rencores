@@ -1,0 +1,110 @@
+# Arquitectura — Sin Rencores
+
+Este documento fija la arquitectura de referencia de Sin Rencores antes de implementar el transporte y la lógica de juego. El alcance y los valores iniciales están en [PRODUCT.md](PRODUCT.md), las reglas y roles en [GAME_RULES.md](GAME_RULES.md) y el contrato de mensajes y endpoints en [PROTOCOL.md](PROTOCOL.md). Los ejemplos compartidos de protocolo viven en [testdata/protocol/alta.json](../testdata/protocol/alta.json) y el resto de casos del directorio `testdata/protocol/`.
+
+La regla de diseño es una sola: **el servidor es la única autoridad**. Los clientes solo presentan información y envían comandos; los plazos, permisos, votos, puntuaciones y proyecciones se calculan en Go. La lógica de dominio no conoce HTTP, WebSockets, archivos ni el reloj real.
+
+## Capas y dependencias
+
+La estructura prevista separa el dominio del transporte y permite probar el juego sin red ni esperas reales:
+
+| Capa | Responsabilidad | Puede depender de | No puede depender de |
+| --- | --- | --- | --- |
+| Dominio (`internal/dominio` o paquete equivalente) | Estado de la sala, reglas, validación de comandos, transiciones, puntuación, cola de preguntas y proyecciones por rol | Solo biblioteca estándar pura (`time` para tipos, `errors`, `sort`, etc.) | `net`, `net/http`, WebSocket, `os`, `log`, reloj real, ficheros, bases de datos |
+| Salas y ciclo de vida (`internal/salas`) | Registro de salas en memoria, cola de eventos por sala, reloj inyectable, plazos, inactividad y suscripción de conexiones | Dominio y el reloj inyectado | Frameworks HTTP o WebSocket, formato de transporte |
+| Transporte (`internal/transporte` o adaptadores HTTP/WS) | Endpoints de creación, alta, reanudación y WS; autenticación de credenciales; serialización JSON; entrega de snapshots ya proyectados | Dominio, salas y `net/http`/WebSocket | Reglas de juego, cálculo de votos o puntuaciones, proyecciones propias |
+| Interfaz (`web/`) | SPA React + TypeScript: presentar snapshots, enviar comandos y mostrar errores en español | El contrato de [PROTOCOL.md](PROTOCOL.md) | Reglas de juego, permisos, cálculo de plazos o puntuaciones |
+
+Dependencias siempre hacia dentro: el dominio no importa capas exteriores. Los adaptadores traducen peticiones HTTP o frames WebSocket a comandos de dominio y traducen eventos/snapshots de vuelta a JSON. Ningún campo privado se filtra por la capa de transporte porque **no existe en el mensaje que el dominio entrega al transporte**.
+
+Esta tarjeta solo documenta y ejemplifica el contrato: no implementa todavía el motor, las salas ni el transporte. `server.go` sigue sirviendo la SPA y `/healthz`; `/api` continúa fuera de la SPA.
+
+## Motor Go sin red
+
+El motor de juego es un núcleo Go determinista y sin efectos de red ni de tiempo implícitos:
+
+- Recibe un estado de sala, una entrada (comando validado o evento de plazo/inactividad) y la hora del servidor `ahora` obtenida del reloj inyectado.
+- Devuelve el nuevo estado, la lista ordenada de eventos de dominio y, si corresponde, la confirmación para quien envió el comando. Una transición aceptada incrementa `revision` en exactamente uno; un comando rechazado no aplica su efecto ni modifica el estado (salvo el cierre atómico previo de una ronda ya vencida, que es una transición propia de `plazo_cumplido`).
+- No crea goroutines ni timers propios, no llama a `time.Now`, `time.After`, `time.Sleep` ni `time.Ticker`, no escribe logs y no lee ni escribe ficheros o sockets.
+- Genera los identificadores de ronda y de jugador con un generador inyectable o en la capa de salas, para que las pruebas puedan fijarlos. Los comandos traen su propio `id` generado por el cliente.
+- El orden de validación es fijo y está documentado en [PROTOCOL.md](PROTOCOL.md#comandos): primero forma, autenticación, idempotencia, versión, permiso, fase/pausa, ronda y, por último, datos de dominio. Un rechazo devuelve un código estable y deja el estado intacto.
+
+### Fases e invariantes
+
+El dominio modela las fases `lobby`, `turno_abierto`, `pausa`, `resultado`, `espera_pregunta` y `finalizado`. `pausa` es un subestado del turno abierto: la ronda sigue siendo la misma y los votos previos se conservan, pero el reloj queda congelado y no se admiten votos, pausas nuevas ni cierre manual.
+
+Invariantes que el motor debe hacer cumplir y que las pruebas de tarjetas posteriores verificarán:
+
+1. **Un solo cierre por ronda.** El cierre por plazo, el cierre manual en ronda ilimitada y el salto son transiciones atómicas dentro de la cola de la sala. Repetir un cierre o recibir un mensaje tardío no vuelve a puntuar ni a mostrar podio.
+2. **Voto único y modificable.** Cada jugador elegible tiene como mucho un voto por ronda; `cambiar_voto` sustituye el anterior. Un voto ya emitido no se borra por desconexión. El último voto válido antes del cierre es el que cuenta.
+3. **Plazo decidido por el servidor.** El plazo se fija al abrir la ronda con el reloj inyectado y se comprueba en cada entrada. Un voto recibido en el instante exacto del vencimiento o después se rechaza; si coincide con el cierre, solo existe un resultado.
+4. **Pausa sin pérdida de tiempo.** Al pausar se guarda el tiempo restante y se invalida el vencimiento; al reanudar se fija un nuevo vencimiento a partir de `ahora` más el tiempo restante guardado. La pausa sobrevive a la reconexión porque es estado de la sala, no del socket.
+5. **Cola de preguntas opaca.** La cola tiene un carril preferente FIFO (aportes de anfitrión e invitados mezclados) y un carril base en orden de catálogo. Al abrir una ronda se consume la siguiente pregunta; ninguna consumida vuelve automáticamente. Las preguntas pendientes, el número de pendientes y los autores nunca forman parte de una proyección; solo la pregunta activa se publica. El estado interno de la cola no guarda el autor de un aporte, solo texto normalizado y carril.
+6. **Puntuación al cerrar y ranking solo al final.** Los aciertos se calculan una sola vez al cerrar cada ronda (sin dividir entre cero y contando empates en cabeza como conjunto ganador). El estado interno acumula aciertos por jugador, pero ninguna proyección incluye puntos, ranking ni clasificación hasta `finalizado`.
+7. **Final terminal.** Al finalizar se descarta una ronda abierta o en pausa sin puntos ni podio y se descarta la cola pendiente; si se finaliza desde `resultado`, los puntos ya cerrados se conservan. Después de `finalizado` no se aceptan votos, aportes, pausas, avances, saltos ni altas; la sala queda de solo lectura hasta expirar.
+8. **Alta tardía.** Un jugador que entra durante `turno_abierto` o `pausa` no es candidato ni votante de esa ronda, empieza con 0 aciertos y no recibe puntos retroactivos. Puede aportar preguntas y será elegible en la siguiente ronda.
+9. **Capacidad y mínimo.** Entre 3 y 20 jugadores; el anfitrión jugador ocupa plaza, el director y los observadores no. No se inicia la partida ni se abre una ronda nueva con menos de 3 jugadores activos; un nombre duplicado o una sala llena se rechazan.
+
+La tabla de roles y fases de [GAME_RULES.md](GAME_RULES.md) es la fuente funcional; la tabla de proyecciones de [PROTOCOL.md](PROTOCOL.md#proyecciones-por-rol-y-fase) concreta exactamente qué campos recibe cada rol en cada fase.
+
+## Una cola de eventos por sala
+
+Cada sala es un actor con una única cola FIFO de eventos y un único consumidor:
+
+- El registro de salas solo protege con un mutex la creación, búsqueda y eliminación de salas vivas. Una vez creada, **ningún estado mutable de la sala se toca fuera de su consumidor**.
+- La cola recibe, como mínimo, estos eventos: `comando` (comando entrante con la sesión que lo envió, su `id` y el `ahora` del reloj), `plazo_cumplido` (con el `ronda_id` esperado para ignorar avisos obsoletos) e `inactividad` (con la generación del temporizador para ignorar avisos viejos).
+- El consumidor procesa un evento cada vez: valida con la hora del reloj, aplica el cambio de dominio, incrementa `revision` como máximo una vez por transición aceptada y emite los eventos de dominio ordenados. La cola y la revisión forman un orden total por sala; dos comandos concurrentes o un último voto simultáneo con el plazo nunca se entrelazan.
+- La cola tiene capacidad acotada y no se bloquea por la red. Si el consumidor llama a la proyección, esta es pura y no hace I/O. Las conexiones suscritas tienen su propia cola de salida acotada; si una conexión lenta la llena, se cierra esa conexión (código de cierre de saturación) y al reconectarse recibe un snapshot fresco. Nunca se frena la sala por un móvil o una TV lenta.
+- La idempotencia se resuelve dentro de la cola: por cada sesión se recuerda una ventana acotada (por ejemplo, los últimos 256 `id` de comando con su huella y respuesta). Repetir el mismo `id` con el mismo contenido devuelve la confirmación o el error ya calculado sin volver a aplicarlo; reutilizar el `id` con otro contenido devuelve `id_reutilizado`.
+- Un `comando` que llega con la hora en el plazo o después provoca, en el mismo turno del consumidor, el cierre atómico de la ronda si seguía abierta y el rechazo `plazo_cumplido`; así solo puede existir un cierre y un resultado. El evento `plazo_cumplido` que llegue después se ignora porque la ronda ya no coincide.
+- Los eventos de dominio se guardan en un registro ordenado por `revision` de la sala (en memoria, sin persistencia) para que cada adaptador de conexión proyecte el snapshot correspondiente a su rol. No hay difusión de un payload común con campos privados que luego se “recorten”: **se proyecta por rol antes de serializar**.
+
+El registro de salas elimina una sala cuando vence su inactividad, cancela sus temporizadores y cierra sus suscripciones; no deja goroutines ni entradas de mapa huérfanas. Un reinicio del proceso pierde todas las salas, como fija [PRODUCT.md](PRODUCT.md).
+
+## Reloj inyectable
+
+El dominio no lee el reloj. La capa de salas recibe un `Reloj` inyectado con esta forma conceptual (los nombres exactos pueden ajustarse al implementarlo):
+
+```go
+type Reloj interface {
+    Ahora() time.Time
+    Despues(d time.Duration) (<-chan time.Time, func())
+}
+```
+
+- En producción se implementa con `time.Now` y un temporizador cancelable; en pruebas se inyecta un reloj falso con `Ahora()` controlado y un `Avanzar(d)` que dispara los avisos programados sin `sleep` reales.
+- La hora que se guarda en el estado y se serializa como `hora_servidor` es siempre la del reloj inyectado, en UTC con milisegundos y formato RFC 3339 (`2026-11-18T18:00:00.000Z`).
+- La capa de salas programa el aviso de `plazo_cumplido` a la hora del vencimiento y el aviso de `inactividad` a los 30 minutos del último reinicio. Si la pausa cancela el plazo, se invalida el aviso; al reanudar se programa otro con el tiempo restante. Los avisos llevan el `ronda_id` o la generación que los creó para que un aviso obsoleto no afecte al estado actual.
+- Cualquier acción válida (crear, alta, reanudar, autenticar el WS o un comando aceptado) reinicia la inactividad; el envío de snapshots no. Al vencer la inactividad la sala se elimina y su PIN, URL y credenciales dejan de valer.
+- Los clientes usan `hora_servidor`, `plazo.restante_ms` y `plazo.vence_en` solo para pintar la cuenta atrás: el servidor vuelve a comprobar su propio reloj al recibir cada voto o control. La pausa se muestra con `pausa.activa` y el `restante_ms` congelado.
+
+## Proyecciones por rol
+
+Toda salida hacia un cliente es un snapshot proyectado para **una sesión concreta**. Existen cuatro roles: `anfitrion_jugador`, `anfitrion_director`, `jugador` y `observador`.
+
+- La proyección es una función pura `Proyectar(estado, sesion) Snapshot` que construye el resultado por lista blanca: empieza por los campos públicos de la fase y añade solo lo que corresponde al rol y a esa sesión.
+- El campo `tu` es la vista propia: para un jugador (incluido el anfitrión jugador) contiene su perfil, su voto actual en la ronda activa (`null` fuera de ronda o si no ha votado), si puede votar o aportar y, si es anfitrión, los controles disponibles. El anfitrión director y el observador nunca tienen `jugador` ni `voto` propios; el observador tampoco tiene controles ni puede aportar.
+- Un voto individual solo puede aparecer en el `tu.voto` del snapshot que recibe la propia sesión que lo emitió. Nunca aparece en el snapshot de otro jugador, del anfitrión, del director ni del observador; las confirmaciones no repiten la elección. Los eventos y mensajes de log no llevan votos.
+- El podio de `resultado` contiene exclusivamente `pregunta` y hasta tres entradas con `nombre`, `avatar` y `porcentaje`. No lleva `votos`, `total_votos`, abstenciones, distribución completa, puntos, autores ni participantes fuera del podio. La clasificación y los aciertos solo aparecen en `finalizado`, y son iguales para los cuatro roles.
+- Las preguntas pendientes, la siguiente pregunta y los autores no se proyectan nunca; `ronda` muestra solo la pregunta activa y sus candidatos. Los controles de host (`siguiente`, `iniciar`) son booleanos calculados por el servidor; no revelan textos ni recuentos de la cola.
+- Los ejemplos JSON de `testdata/protocol/` son el contrato ejecutable de estas proyecciones: Go y TypeScript los parsean en `make verify`. La tabla completa por rol y fase está en [PROTOCOL.md](PROTOCOL.md#proyecciones-por-rol-y-fase).
+
+## Credenciales, privacidad y logs
+
+- El **PIN** y la URL pública `/j/{pin}` identifican la sala y permiten entrar como invitado o como observador; son públicos y no conceden privilegios de anfitrión ni acceso a una sesión existente.
+- La **credencial** es un secreto aleatorio de alta entropía (por ejemplo, 32 bytes en base64url con prefijo `sr_`), distinto por dispositivo y por sesión, entregado una sola vez en la creación o el alta y guardado en el dispositivo del participante. El servidor guarda solo un hash y lo asocia a la sala, al rol y al jugador (si lo hay). Se envía en `Authorization: Bearer` en HTTP o en el primer frame `autenticar` del WebSocket; nunca en URL, QR ni query string. Nunca se escribe en logs ni en mensajes de otros participantes, y el anfitrión no puede leer las ajenas.
+- La autorización de host en una sesión usa la credencial de esa sesión (creada con la sala), no el PIN ni el enlace. Copiar el enlace público solo permite entrar como invitado si hay plaza; no da controles.
+- Los logs son de metadatos: código de evento, revisión, fase y resultado de la validación, sin credenciales, sin cuerpos de voto, sin texto de aportes ni autores, sin PIN completo si no es necesario. Los errores que vuelven al cliente tampoco incluyen secretos ajenos, votos ajenos ni autores.
+- El almacenamiento interno de votos existe solo para calcular el resultado y los aciertos; se indexa por ronda y jugador y no se expone. Los aportes se guardan sin autor. La respuesta HTTP de alta o creación con la credencial propia lleva `Cache-Control: no-store`.
+
+## Persistencia y ciclo de vida
+
+Las salas viven solo en memoria. No hay base de datos, historial, revancha ni recuperación tras reinicio. La sala nace en `lobby`, pasa por las fases de juego, queda en `finalizado` como estado terminal de solo lectura y desaparece al vencer los 30 minutos de inactividad. Una sala nueva se crea siempre desde un móvil y tiene un PIN nuevo único mientras viva.
+
+## Pruebas y verificación
+
+- **Dominio puro:** pruebas tabulares de permisos, límites 2/3/20/21, dos observadores, anfitrión jugador y director, alta tardía, baja entre rondas, cola FIFO prioritaria, empates, cero votos, cierre único y final terminal. Se ejecutan con reloj falso, sin sleeps reales y sin red.
+- **Salas y concurrencia:** cola por sala, expiración con reloj falso, idempotencia, sustitución de conexión y `go test -race ./...` sobre votos y plazos simultáneos.
+- **Contrato compartido:** todos los ficheros de `testdata/protocol/` se validan con decodificación estricta (sin campos desconocidos) desde Go (`protocol_test.go`) y desde TypeScript (`web/src/protocol.test.ts`); `make verify` ejecuta ambas vertientes. Los tests comprueban además las prohibiciones de privacidad y la forma de los rechazos.
+- **Integración:** `make scenario` sigue siendo el recorrido del binario; se ampliará con cada recorrido HTTP/WS que integren las tarjetas posteriores, sin simular el backend.
+- **Documentación:** `docs_test.go` comprueba que los enlaces Markdown de la documentación, incluidos los de este documento, apuntan a destinos y anclas existentes.

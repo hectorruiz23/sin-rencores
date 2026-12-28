@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "caso": "resultado",
+  "descripcion": "Cierre manual de la ronda 1 en una sala con temporizador ilimitado. Los cinco votos coinciden con el ejemplo_base de testdata/partidas.json. El snapshot de resultado contiene solo la pregunta y el podio público de hasta tres entradas con nombre, avatar y porcentaje; no incluye votos individuales, recuentos, distribución completa, autores, puntos ni clasificación.",
+  "entrada": {
+    "transporte": "ws",
+    "ruta": "/api/salas/K7M2QX/ws",
+    "mensaje": {
+      "tipo": "comando",
+      "id": "cmd-12",
+      "nombre": "cerrar_ronda",
+      "ronda_id": "r-1",
+      "version": 11,
+      "datos": {}
+    }
+  },
+  "salida": {
+    "mensajes": [
+      {
+        "tipo": "confirmacion",
+        "id": "cmd-12",
+        "comando": "cerrar_ronda",
+        "ronda_id": "r-1",
+        "revision": 12
+      },
+      {
+        "tipo": "snapshot",
+        "revision": 12,
+        "hora_servidor": "2026-11-18T18:00:40.000Z",
+        "fase": "resultado",
+        "sala": {
+          "pin": "K7M2QX",
+          "modalidad": "anfitrion_jugador",
+          "temporizador_s": null,
+          "url_publica": "/j/K7M2QX"
+        },
+        "plazo": null,
+        "pausa": {
+          "activa": false,
+          "desde": null
+        },
+        "lobby": null,
+        "ronda": null,
+        "resultado": {
+          "pregunta": "¿Quién es más probable que organice el plan del fin de semana?",
+          "podio": [
+            {
+              "nombre": "María",
+              "avatar": "lechuza",
+              "porcentaje": 60
+            },
+            {
+              "nombre": "Héctor",
+              "avatar": "zorro",
+              "porcentaje": 20
+            },
+            {
+              "nombre": "Pablo",
+              "avatar": "oso",
+              "porcentaje": 20
+            }
+          ]
+        },
+        "clasificacion": null,
+        "tu": {
+          "rol": "anfitrion_jugador",
+          "jugador": {
+            "id": "j-hector",
+            "nombre": "Héctor",
+            "avatar": "zorro"
+          },
+          "voto": null,
+          "puede_votar": false,
+          "puede_aportar": true,
+          "controles": {
+            "iniciar": false,
+            "pausar": false,
+            "reanudar": false,
+            "saltar": false,
+            "cerrar_ronda": false,
+            "siguiente": true,
+            "finalizar": true
+          }
+        }
+      }
+    ]
+  }
+}

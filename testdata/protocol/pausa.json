@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "caso": "pausa",
+  "descripcion": "El anfitrión jugador pausa el turno abierto cuando quedaban 7 segundos. El plazo queda congelado (vence_en null y restante_ms 7000), la fase pasa a pausa y los controles de host cambian a reanudar, saltar y finalizar; nadie puede votar mientras dura la pausa y el voto propio ya emitido se conserva.",
+  "entrada": {
+    "transporte": "ws",
+    "ruta": "/api/salas/K7M2QX/ws",
+    "mensaje": {
+      "tipo": "comando",
+      "id": "cmd-6",
+      "nombre": "pausar",
+      "ronda_id": "r-1",
+      "version": 8,
+      "datos": {}
+    }
+  },
+  "salida": {
+    "mensajes": [
+      {
+        "tipo": "confirmacion",
+        "id": "cmd-6",
+        "comando": "pausar",
+        "ronda_id": "r-1",
+        "revision": 9
+      },
+      {
+        "tipo": "snapshot",
+        "revision": 9,
+        "hora_servidor": "2026-11-18T18:00:23.000Z",
+        "fase": "pausa",
+        "sala": {
+          "pin": "K7M2QX",
+          "modalidad": "anfitrion_jugador",
+          "temporizador_s": 30,
+          "url_publica": "/j/K7M2QX"
+        },
+        "plazo": {
+          "tipo": "temporizado",
+          "vence_en": null,
+          "restante_ms": 7000
+        },
+        "pausa": {
+          "activa": true,
+          "desde": "2026-11-18T18:00:23.000Z"
+        },
+        "lobby": null,
+        "ronda": {
+          "id": "r-1",
+          "numero": 1,
+          "pregunta": "¿Quién es más probable que organice el plan del fin de semana?",
+          "candidatos": [
+            {
+              "id": "j-hector",
+              "nombre": "Héctor",
+              "avatar": "zorro"
+            },
+            {
+              "id": "j-maria",
+              "nombre": "María",
+              "avatar": "lechuza"
+            },
+            {
+              "id": "j-pablo",
+              "nombre": "Pablo",
+              "avatar": "oso"
+            },
+            {
+              "id": "j-laura",
+              "nombre": "Laura",
+              "avatar": "tortuga"
+            },
+            {
+              "id": "j-carlos",
+              "nombre": "Carlos",
+              "avatar": "gato"
+            }
+          ]
+        },
+        "resultado": null,
+        "clasificacion": null,
+        "tu": {
+          "rol": "anfitrion_jugador",
+          "jugador": {
+            "id": "j-hector",
+            "nombre": "Héctor",
+            "avatar": "zorro"
+          },
+          "voto": {
+            "ronda_id": "r-1",
+            "candidato_id": "j-maria"
+          },
+          "puede_votar": false,
+          "puede_aportar": true,
+          "controles": {
+            "iniciar": false,
+            "pausar": false,
+            "reanudar": true,
+            "saltar": true,
+            "cerrar_ronda": false,
+            "siguiente": false,
+            "finalizar": true
+          }
+        }
+      }
+    ]
+  }
+}
