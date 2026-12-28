@@ -207,10 +207,7 @@ test('revela el top 3 con empate, espera al anfitrión y desaparece con la sigui
     await candidato(bruno, 'Héctor').click()
     await expect(bruno.getByText('Tu voto: Héctor (privado)')).toBeVisible()
     await candidato(carla, NOMBRE_ANA).click()
-    await expect(carla.getByText(`Tu voto: ${NOMBRE_ANA} (privado)`)).toBeVisible()
-    await expect(tv.getByText('4 de 4 han votado')).toBeVisible()
 
-    await host.getByRole('button', { name: 'Cerrar ronda' }).click()
     for (const pagina of [host, ana, bruno, carla, tv]) {
       await expect(
         pagina.getByRole('heading', { name: 'Resultado de la ronda' }),

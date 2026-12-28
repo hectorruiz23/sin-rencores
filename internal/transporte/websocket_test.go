@@ -635,15 +635,8 @@ func TestWebSocketComandosIdempotenciaPrivacidadYReemplazo(t *testing.T) {
 	}
 	wsHost.enviar(t, comandoWS("host-voto", "votar", "r-1", 12, map[string]any{"candidato_id": candidatos[1].ID}))
 	wsHost.recibirConfirmacion(t, "host-voto", 13)
-	wsHost.recibirSnapshot(t, 13)
-	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsPablo, wsObs} {
-		c.recibirSnapshot(t, 13)
-	}
-
-	// Cierre manual (revisión 14): resultado solo agregado, sin votos ni ranking.
-	wsHost.enviar(t, comandoWS("cierre-1", "cerrar_ronda", "r-1", 13, nil))
-	wsHost.recibirConfirmacion(t, "cierre-1", 14)
-	resultadoHost := wsHost.recibirSnapshot(t, 14)
+	// El último voto publica el resultado en la misma revisión.
+	resultadoHost := wsHost.recibirSnapshot(t, 13)
 	if resultadoHost.Fase != dominio.FaseResultado || resultadoHost.Resultado == nil || resultadoHost.Ronda != nil || resultadoHost.Plazo != nil || resultadoHost.Tu.Voto != nil {
 		t.Fatalf("snapshot de resultado inesperado: %+v", resultadoHost)
 	}
@@ -660,29 +653,29 @@ func TestWebSocketComandosIdempotenciaPrivacidadYReemplazo(t *testing.T) {
 		t.Fatalf("el resultado incluye a un participante fuera del podio")
 	}
 	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsPablo, wsObs} {
-		snap := c.recibirSnapshot(t, 14)
+		snap := c.recibirSnapshot(t, 13)
 		if snap.Fase != dominio.FaseResultado || snap.Resultado == nil || len(snap.Resultado.Podio) != 3 || snap.Tu.Voto != nil {
 			t.Fatalf("resultado recibido por otro rol inesperado: %+v", snap)
 		}
 	}
 
-	// Avance a la ronda 2 (revisión 15) y finalización durante la ronda (16).
-	wsHost.enviar(t, comandoWS("siguiente-1", "siguiente", nil, 14, nil))
-	wsHost.recibirConfirmacion(t, "siguiente-1", 15)
-	siguienteHost := wsHost.recibirSnapshot(t, 15)
+	// Avance a la ronda 2 (revisión 14) y finalización durante la ronda (15).
+	wsHost.enviar(t, comandoWS("siguiente-1", "siguiente", nil, 13, nil))
+	wsHost.recibirConfirmacion(t, "siguiente-1", 14)
+	siguienteHost := wsHost.recibirSnapshot(t, 14)
 	if siguienteHost.Fase != dominio.FaseTurnoAbierto || siguienteHost.Ronda == nil || siguienteHost.Ronda.ID == "r-1" || siguienteHost.Ronda.Numero != 2 {
 		t.Fatalf("avance de ronda inesperado: %+v", siguienteHost)
 	}
 	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsPablo, wsObs} {
-		snap := c.recibirSnapshot(t, 15)
+		snap := c.recibirSnapshot(t, 14)
 		if snap.Fase != dominio.FaseTurnoAbierto || snap.Ronda == nil || snap.Ronda.Numero != 2 {
 			t.Fatalf("avance de ronda no recibido: %+v", snap)
 		}
 	}
 
-	wsHost.enviar(t, comandoWS("fin-1", "finalizar", nil, 15, nil))
-	wsHost.recibirConfirmacion(t, "fin-1", 16)
-	finalHost := wsHost.recibirSnapshot(t, 16)
+	wsHost.enviar(t, comandoWS("fin-1", "finalizar", nil, 14, nil))
+	wsHost.recibirConfirmacion(t, "fin-1", 15)
+	finalHost := wsHost.recibirSnapshot(t, 15)
 	if finalHost.Fase != dominio.FaseFinalizado || finalHost.Clasificacion == nil || len(finalHost.Clasificacion) != 4 || finalHost.Resultado != nil || finalHost.Ronda != nil {
 		t.Fatalf("snapshot final inesperado: %+v", finalHost)
 	}
@@ -690,7 +683,7 @@ func TestWebSocketComandosIdempotenciaPrivacidadYReemplazo(t *testing.T) {
 		t.Fatalf("clasificación final inesperada: %+v", finalHost.Clasificacion)
 	}
 	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsPablo, wsObs} {
-		snap := c.recibirSnapshot(t, 16)
+		snap := c.recibirSnapshot(t, 15)
 		if snap.Fase != dominio.FaseFinalizado || snap.Clasificacion == nil || len(snap.Clasificacion) != 4 {
 			t.Fatalf("clasificación final no recibida: %+v", snap)
 		}
@@ -705,7 +698,7 @@ func TestWebSocketComandosIdempotenciaPrivacidadYReemplazo(t *testing.T) {
 	if codigo := wsCarlos.esperarCierre(t, 2*time.Second); codigo != 4409 {
 		t.Fatalf("cierre de conexión reemplazada = %d, esperaba 4409", codigo)
 	}
-	if snap := nuevoCarlos.recibirSnapshot(t, 16); snap.Fase != dominio.FaseFinalizado {
+	if snap := nuevoCarlos.recibirSnapshot(t, 15); snap.Fase != dominio.FaseFinalizado {
 		t.Fatalf("la conexión nueva no recibió el snapshot actual: %+v", snap)
 	}
 	if _, err := e.registro.Obtener(pin); !err {
@@ -723,15 +716,15 @@ func TestWebSocketComandosIdempotenciaPrivacidadYReemplazo(t *testing.T) {
 	if codigo := wsHost.esperarCierre(t, 2*time.Second); codigo != 4409 {
 		t.Fatalf("cierre del anfitrión reemplazado = %d, esperaba 4409", codigo)
 	}
-	clienteGrande.recibirSnapshot(t, 16)
-	enorme := append([]byte(`{"tipo":"comando","id":"grande","nombre":"finalizar","ronda_id":null,"version":16,"datos":{"texto":"`),
+	clienteGrande.recibirSnapshot(t, 15)
+	enorme := append([]byte(`{"tipo":"comando","id":"grande","nombre":"finalizar","ronda_id":null,"version":15,"datos":{"texto":"`),
 		bytes.Repeat([]byte("x"), limiteMensajeWebSocket)...)
 	enorme = append(enorme, []byte(`"}}`)...)
 	clienteGrande.enviarCrudo(t, enorme)
 	if codigo := clienteGrande.esperarCierre(t, 2*time.Second); codigo != 1009 {
 		t.Fatalf("cierre por frame sobredimensionado = %d, esperaba 1009", codigo)
 	}
-	if snap := reanudarPrueba(t, e, pin, carlos.Credencial); snap.Revision != 16 || snap.Fase != dominio.FaseFinalizado {
+	if snap := reanudarPrueba(t, e, pin, carlos.Credencial); snap.Revision != 15 || snap.Fase != dominio.FaseFinalizado {
 		t.Fatalf("el frame sobredimensionado alteró el estado: %+v", snap)
 	}
 	for _, c := range []*clienteWSPrueba{wsCarlos, wsMaria, wsPablo, wsObs, nuevoCarlos} {

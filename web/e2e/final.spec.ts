@@ -261,9 +261,9 @@ test('muestra ganadores y clasificación final tras empate, alta tardía y salid
     // del cierre; su voto y su acierto deben conservarse.
     await votarPor(host, 'Ana')
     await votarPor(ana, 'Ana')
-    await votarPor(bruno, 'Ana')
+
     await votarPor(carla, 'Ana')
-    await expect(tv.getByText('4 de 4 han votado')).toBeVisible()
+    await expect(tv.getByText('3 de 4 han votado')).toBeVisible()
     const revisionAntesSalida = Number(
       await host.locator('main').getAttribute('data-revision'),
     )
@@ -271,7 +271,7 @@ test('muestra ganadores y clasificación final tras empate, alta tardía y salid
     await expect
       .poll(async () => Number(await host.locator('main').getAttribute('data-revision')))
       .toBeGreaterThan(revisionAntesSalida)
-    await host.getByRole('button', { name: 'Cerrar ronda' }).click()
+    await candidato(bruno, 'Ana').click()
     for (const pagina of [host, ana, bruno, daniel, tv]) {
       await expect(
         pagina.getByRole('heading', { name: 'Resultado de la ronda' }),
@@ -291,9 +291,7 @@ test('muestra ganadores y clasificación final tras empate, alta tardía y salid
     await votarPor(host, 'Bruno')
     await votarPor(ana, 'Bruno')
     await votarPor(bruno, 'Ana')
-    await votarPor(daniel, 'Bruno')
-    await expect(tv.getByText('4 de 4 han votado')).toBeVisible()
-    await host.getByRole('button', { name: 'Cerrar ronda' }).click()
+    await candidato(daniel, 'Bruno').click()
     for (const pagina of [host, ana, bruno, daniel, tv]) {
       await expect(
         pagina.getByRole('heading', { name: 'Resultado de la ronda' }),
@@ -311,8 +309,7 @@ test('muestra ganadores y clasificación final tras empate, alta tardía y salid
     await votarPor(host, 'Daniel')
     await votarPor(ana, 'Daniel')
     await votarPor(bruno, 'Daniel')
-    await votarPor(daniel, 'Daniel')
-    await expect(tv.getByText('4 de 4 han votado')).toBeVisible()
+    await expect(tv.getByText('3 de 4 han votado')).toBeVisible()
 
     await host.getByRole('button', { name: 'Más opciones' }).click()
     await host.getByRole('button', { name: 'Finalizar partida' }).click()
@@ -477,10 +474,7 @@ test('el anfitrión director finaliza desde el resultado sin figurar en la clasi
     }
     await votarPor(ana, 'Ana')
     await votarPor(bruno, 'Ana')
-    await votarPor(carla, 'Ana')
-    await expect(tv.getByText('3 de 3 han votado')).toBeVisible()
-
-    await director.getByRole('button', { name: 'Cerrar ronda' }).click()
+    await candidato(carla, 'Ana').click()
     for (const pagina of [director, ana, bruno, carla, tv]) {
       await expect(
         pagina.getByRole('heading', { name: 'Resultado de la ronda' }),

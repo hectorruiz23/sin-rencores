@@ -710,9 +710,13 @@ func TestUltimoVotoYCierreConcurrentes(t *testing.T) {
 				if len(estado.Clasificacion) != 3 {
 					t.Fatalf("clasificación = %+v, esperaba 3 jugadores", estado.Clasificacion)
 				}
+				puntos := 0
+				if resultadoVoto.transicion.Aceptada {
+					puntos = 1 // El último voto cerró la ronda antes de finalizar.
+				}
 				for _, entrada := range estado.Clasificacion {
-					if entrada.Aciertos != 0 {
-						t.Fatalf("la ronda descartada puntuó a %s: %d", entrada.Nombre, entrada.Aciertos)
+					if entrada.Aciertos != puntos {
+						t.Fatalf("%s tiene %d aciertos, se esperaban %d", entrada.Nombre, entrada.Aciertos, puntos)
 					}
 				}
 				esperadaRevision := 7

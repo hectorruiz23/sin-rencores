@@ -712,8 +712,7 @@ test('genera capturas reproducibles y revisa foco, legibilidad, empates, 20 part
     for (const indice of [14, 15, 16, 17, 18]) {
       await bots[indice]!.votarPor(IDENTIDADES[2])
     }
-    await expect(tv.getByText('20 de 20 han votado')).toBeVisible()
-    await host.getByRole('button', { name: 'Cerrar ronda' }).click()
+
     await expect(
       host.getByRole('heading', { name: 'Resultado de la ronda' }),
     ).toBeVisible()
@@ -812,8 +811,7 @@ test('genera capturas reproducibles y revisa foco, legibilidad, empates, 20 part
     for (let indice = 2; indice < IDENTIDADES.length; indice += 1) {
       await bots[indice]!.votarPor(sinCarla[indice - 2]!)
     }
-    await expect(tv.getByText('20 de 20 han votado')).toBeVisible()
-    await host.getByRole('button', { name: 'Cerrar ronda' }).click()
+
     await expect(
       host.getByRole('heading', { name: 'Resultado de la ronda' }),
     ).toBeVisible()

@@ -793,17 +793,15 @@ test('recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, 
 
     await votarPor(laura, 'María')
     await comprobarProgreso(tv, 4, 5)
-    await votarPor(carlos, 'Pablo')
-    await comprobarProgreso(tv, 5, 5)
+
     await comprobarTvSinPrivados(tv)
     const votoEsperado: Record<string, string> = {
       Héctor: 'María',
       María: 'María',
       Pablo: 'Héctor',
       Laura: 'María',
-      Carlos: 'Pablo',
     }
-    for (const pagina of paginasJugador) {
+    for (const pagina of paginasJugador.slice(0, -1)) {
       const nombrePropio = await pagina
         .locator('.perfil-propio span')
         .last()
@@ -820,7 +818,7 @@ test('recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, 
       await expect(pagina.getByText(/\(privado\)/)).toHaveCount(1)
     }
 
-    await host.getByRole('button', { name: 'Cerrar ronda' }).click()
+    await candidato(carlos, 'Pablo').click()
     for (const pagina of paginasTodos) {
       await expect(
         pagina.getByRole('heading', { name: 'Resultado de la ronda' }),
@@ -876,7 +874,6 @@ test('recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, 
       [maria, 'Pablo'],
       [pablo, 'María'],
       [laura, 'Pablo'],
-      [carlos, 'Héctor'],
     ]
     for (let i = 0; i < votosEmpate.length; i += 1) {
       const [pagina, candidatoElegido] = votosEmpate[i]!
@@ -884,7 +881,7 @@ test('recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, 
       await comprobarProgreso(tv, i + 1, 5)
     }
     await comprobarTvSinPrivados(tv)
-    await host.getByRole('button', { name: 'Cerrar ronda' }).click()
+    await candidato(carlos, 'Héctor').click()
     for (const pagina of paginasTodos) {
       await expect(
         pagina.getByRole('heading', { name: 'Resultado de la ronda' }),
@@ -940,12 +937,12 @@ test('recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, 
     }
     await comprobarProgreso(tv, 0, 5)
 
-    // Ronda B abierta: todos votan, pero finalizar durante la ronda descarta
+    // Ronda B abierta: falta un voto y finalizar durante la ronda descarta
     // el turno sin repartir puntos ni podio.
-    for (const pagina of paginasJugador) {
+    for (const pagina of paginasJugador.slice(0, -1)) {
       await votarPor(pagina, 'Pablo')
     }
-    await comprobarProgreso(tv, 5, 5)
+    await comprobarProgreso(tv, 4, 5)
     await host.getByRole('button', { name: 'Más opciones' }).click()
     await host.getByRole('button', { name: 'Finalizar partida' }).click()
     const dialogo = host.getByRole('dialog', {
@@ -1044,9 +1041,7 @@ test('recorrido multijugador: ejemplo de GAME_RULES, cola A→X→Y→B, pausa, 
       'iniciar_partida',
       'pausar',
       'reanudar',
-      'cerrar_ronda',
       'siguiente',
-      'cerrar_ronda',
       'siguiente',
       'cerrar_ronda',
       'siguiente',

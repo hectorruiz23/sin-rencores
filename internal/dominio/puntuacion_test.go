@@ -149,15 +149,17 @@ func TestPuntuacionContraEjemplosCompartidos(t *testing.T) {
 			}
 			e = emitirVotosDePartida(t, inicio.Estado, reloj, inicio.Estado.Ronda.ID, p.Votos, jugadores, sesiones)
 
-			cierre := e.AplicarEn(reloj.Ahora(), Comando{
-				Nombre:   ComandoCerrarRonda,
-				SesionID: e.AnfitrionSesionID,
-				RondaID:  e.Ronda.ID,
-			})
-			if !cierre.Aceptada {
-				t.Fatalf("cerrar ronda rechazado: %+v", cierre.Error)
+			if p.Esperado.TotalVotos < len(p.Jugadores) {
+				cierre := e.AplicarEn(reloj.Ahora(), Comando{
+					Nombre:   ComandoCerrarRonda,
+					SesionID: e.AnfitrionSesionID,
+					RondaID:  e.Ronda.ID,
+				})
+				if !cierre.Aceptada {
+					t.Fatalf("cerrar ronda rechazado: %+v", cierre.Error)
+				}
+				e = cierre.Estado
 			}
-			e = cierre.Estado
 			if e.Fase != FaseResultado || e.Resultado == nil {
 				t.Fatalf("estado tras cerrar = fase %s resultado %+v", e.Fase, e.Resultado)
 			}
@@ -267,7 +269,6 @@ func TestCierreDuplicadoNoSumaDosVeces(t *testing.T) {
 		}{
 			{hostSesion, j2.ID},
 			{j2.SesionID, j2.ID},
-			{j3.SesionID, j1.ID},
 		} {
 			tr := e.AplicarEn(reloj.Ahora(), Comando{
 				Nombre: ComandoVotar, SesionID: paso.sesionID, RondaID: rondaID, CandidatoID: paso.candidatoID,
@@ -308,13 +309,12 @@ func TestCierreDuplicadoNoSumaDosVeces(t *testing.T) {
 	t.Run("cierre por plazo repetido", func(t *testing.T) {
 		e, reloj := prepararPartidaConReloj(t, intPtr(30), []string{"¿Pregunta uno?"})
 		rondaID := e.Ronda.ID
-		j1, j2, j3 := e.Jugadores[0], e.Jugadores[1], e.Jugadores[2]
+		j1, j2 := e.Jugadores[0], e.Jugadores[1]
 		for _, paso := range []struct {
 			sesionID, candidatoID string
 		}{
 			{e.AnfitrionSesionID, j1.ID},
 			{j2.SesionID, j2.ID},
-			{j3.SesionID, j3.ID},
 		} {
 			tr := e.AplicarEn(reloj.Ahora(), Comando{
 				Nombre: ComandoVotar, SesionID: paso.sesionID, RondaID: rondaID, CandidatoID: paso.candidatoID,
@@ -330,21 +330,19 @@ func TestCierreDuplicadoNoSumaDosVeces(t *testing.T) {
 			t.Fatalf("cierre por plazo rechazado: %+v", cierre)
 		}
 		e = cierre.Estado
-		if got := aciertosDeJugadores(e); !reflect.DeepEqual(got, []int{1, 1, 1}) {
-			t.Fatalf("aciertos tras plazo = %v, esperaba [1 1 1]", got)
+		if got := aciertosDeJugadores(e); !reflect.DeepEqual(got, []int{1, 1, 0}) {
+			t.Fatalf("aciertos tras plazo = %v, esperaba [1 1 0]", got)
 		}
 		repetido := e.CumplirPlazo(rondaID, reloj.Ahora().Add(time.Second))
 		if !repetido.Ignorada || repetido.Aceptada || repetido.Error != nil {
 			t.Fatalf("aviso de plazo repetido debía ignorarse: %+v", repetido)
 		}
-		if !reflect.DeepEqual(repetido.Estado, e) || !reflect.DeepEqual(aciertosDeJugadores(repetido.Estado), []int{1, 1, 1}) {
+		if !reflect.DeepEqual(repetido.Estado, e) || !reflect.DeepEqual(aciertosDeJugadores(repetido.Estado), []int{1, 1, 0}) {
 			t.Fatalf("el cierre repetido alteró puntos o estado: aciertos=%v estado=%+v",
 				aciertosDeJugadores(repetido.Estado), repetido.Estado)
 		}
-		// Si el plazo hubiera empatado a 1 voto cada uno, los tres serían
-		// ganadores; aquí cada uno recibió un voto y acertó su propio voto.
-		if len(e.Resultado.Podio) != 3 {
-			t.Errorf("podio = %+v, esperaba tres entradas", e.Resultado.Podio)
+		if len(e.Resultado.Podio) != 2 {
+			t.Errorf("esperaba dos entradas: %+v", e.Resultado.Podio)
 		}
 	})
 }
@@ -376,13 +374,6 @@ func TestNadieSumaDosVecesPorRondaNiPorRecibirVotos(t *testing.T) {
 	votar(j2.SesionID, j3.ID)
 	votar(j3.SesionID, j2.ID)
 
-	cierre := e.AplicarEn(reloj.Ahora(), Comando{
-		Nombre: ComandoCerrarRonda, SesionID: hostSesion, RondaID: rondaID,
-	})
-	if !cierre.Aceptada {
-		t.Fatalf("cierre rechazado: %+v", cierre.Error)
-	}
-	e = cierre.Estado
 	// j2 recibe 2 votos y es el máximo, pero votó a j3: recibir votos no puntúa.
 	if got := aciertosDeJugadores(e); !reflect.DeepEqual(got, []int{1, 0, 1}) {
 		t.Fatalf("aciertos = %v, esperaba [1 0 1]", got)
@@ -422,13 +413,6 @@ func TestPerderConexionNoEliminaPuntos(t *testing.T) {
 	}
 	e = baja.Estado
 
-	cierre := e.AplicarEn(reloj.Ahora(), Comando{
-		Nombre: ComandoCerrarRonda, SesionID: hostSesion, RondaID: rondaID,
-	})
-	if !cierre.Aceptada {
-		t.Fatalf("cierre rechazado: %+v", cierre.Error)
-	}
-	e = cierre.Estado
 	// El voto de j2 se conservó al desconectarse: j2 tiene 2 votos y gana.
 	if got := aciertosDeJugadores(e); !reflect.DeepEqual(got, []int{1, 1, 0}) {
 		t.Fatalf("aciertos tras baja = %v, esperaba [1 1 0]", got)
@@ -489,13 +473,7 @@ func TestAltaTardiaNoGanaPorPorcentaje(t *testing.T) {
 		}
 		e = tr.Estado
 	}
-	cierre := e.AplicarEn(reloj.Ahora(), Comando{
-		Nombre: ComandoCerrarRonda, SesionID: hostSesion, RondaID: rondaID,
-	})
-	if !cierre.Aceptada {
-		t.Fatalf("cierre rechazado: %+v", cierre.Error)
-	}
-	e = cierre.Estado
+
 	if len(e.Resultado.Podio) != 1 ||
 		e.Resultado.Podio[0].Nombre != j2.Nombre || e.Resultado.Podio[0].Porcentaje != 100 {
 		t.Fatalf("podio con alta tardía inesperado: %+v", e.Resultado.Podio)
@@ -544,13 +522,7 @@ func TestFinalConRondaIncompletaConservaSoloPuntosCerrados(t *testing.T) {
 		}
 		e = tr.Estado
 	}
-	cierre1 := e.AplicarEn(reloj.Ahora(), Comando{
-		Nombre: ComandoCerrarRonda, SesionID: hostSesion, RondaID: ronda1,
-	})
-	if !cierre1.Aceptada {
-		t.Fatalf("cierre de ronda 1 rechazado: %+v", cierre1.Error)
-	}
-	e = cierre1.Estado
+
 	if got := aciertosDeJugadores(e); !reflect.DeepEqual(got, []int{1, 1, 1}) {
 		t.Fatalf("aciertos tras ronda 1 = %v, esperaba [1 1 1]", got)
 	}
@@ -618,13 +590,7 @@ func TestFinalOrdenaAciertosAcumuladosConEmpatesCompartidos(t *testing.T) {
 	votar(ronda1, hostSesion, j2.ID)
 	votar(ronda1, j2.SesionID, j2.ID)
 	votar(ronda1, j3.SesionID, j2.ID)
-	cierre1 := e.AplicarEn(reloj.Ahora(), Comando{
-		Nombre: ComandoCerrarRonda, SesionID: hostSesion, RondaID: ronda1,
-	})
-	if !cierre1.Aceptada {
-		t.Fatalf("cierre ronda 1 rechazado: %+v", cierre1.Error)
-	}
-	e = cierre1.Estado
+
 	siguiente := e.AplicarEn(reloj.Ahora(), Comando{Nombre: ComandoSiguiente, SesionID: hostSesion})
 	if !siguiente.Aceptada {
 		t.Fatalf("siguiente rechazado: %+v", siguiente.Error)
@@ -634,13 +600,7 @@ func TestFinalOrdenaAciertosAcumuladosConEmpatesCompartidos(t *testing.T) {
 	votar(ronda2, hostSesion, j3.ID)
 	votar(ronda2, j2.SesionID, j1.ID)
 	votar(ronda2, j3.SesionID, j1.ID)
-	cierre2 := e.AplicarEn(reloj.Ahora(), Comando{
-		Nombre: ComandoCerrarRonda, SesionID: hostSesion, RondaID: ronda2,
-	})
-	if !cierre2.Aceptada {
-		t.Fatalf("cierre ronda 2 rechazado: %+v", cierre2.Error)
-	}
-	e = cierre2.Estado
+
 	if got := aciertosDeJugadores(e); !reflect.DeepEqual(got, []int{1, 2, 2}) {
 		t.Fatalf("aciertos acumulados = %v, esperaba [1 2 2]", got)
 	}

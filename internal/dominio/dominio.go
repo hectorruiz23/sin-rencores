@@ -748,7 +748,7 @@ func (e Estado) CumplirPlazo(rondaID string, ahora time.Time) Transicion {
 	if e.VenceEn.IsZero() || ahora.IsZero() || ahora.Before(e.VenceEn) {
 		return Transicion{Estado: e, Ignorada: true}
 	}
-	return e.cerrarRondaPorPlazo()
+	return e.cerrarRonda()
 }
 
 func (e Estado) aplicarVoto(c Comando, sesion Sesion, esCambio bool) Transicion {
@@ -779,6 +779,10 @@ func (e Estado) aplicarVoto(c Comando, sesion Sesion, esCambio bool) Transicion 
 		n.Revision++
 		n.asegurarVotosRonda()
 		n.Ronda.votos[jugadorID] = c.CandidatoID
+		// El último voto y el resultado se publican en una única revisión.
+		if len(n.Ronda.votos) == len(n.Ronda.Votantes) {
+			return n.cerrarRondaEnRevisionActual()
+		}
 		return aceptar(n, Evento{
 			Tipo: EventoVotoEmitido, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
 		})
@@ -809,19 +813,10 @@ func (e Estado) plazoVencido(ahora time.Time) bool {
 }
 
 func (e Estado) cerrarPorPlazoYRechazar() Transicion {
-	tr := e.cerrarRondaPorPlazo()
+	tr := e.cerrarRonda()
 	tr.Aceptada = false
 	tr.Error = nuevoError(CodigoPlazoCumplido)
 	return tr
-}
-
-func (e Estado) cerrarRondaPorPlazo() Transicion {
-	n := e.clonar()
-	n.Revision++
-	rondaID := n.cerrarRondaActual()
-	return aceptar(n, Evento{
-		Tipo: EventoRondaCerrada, Revision: n.Revision, Fase: n.Fase, RondaID: rondaID,
-	})
 }
 
 // cerrarRondaActual puntúa y monta el podio de la ronda abierta una sola vez.
@@ -1217,6 +1212,10 @@ func (e Estado) saltarPregunta(ahora time.Time) Transicion {
 func (e Estado) cerrarRonda() Transicion {
 	n := e.clonar()
 	n.Revision++
+	return n.cerrarRondaEnRevisionActual()
+}
+
+func (n Estado) cerrarRondaEnRevisionActual() Transicion {
 	rondaID := n.cerrarRondaActual()
 	return aceptar(n, Evento{
 		Tipo: EventoRondaCerrada, Revision: n.Revision, Fase: n.Fase, RondaID: rondaID,

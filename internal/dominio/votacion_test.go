@@ -843,3 +843,32 @@ func TestVotoSoloElegibleYCandidatoDeLaRonda(t *testing.T) {
 		comprobarRechazoIntacto(t, tr, e, CodigoRondaInvalida)
 	})
 }
+
+func TestUltimoVotanteCierraSinEsperar(t *testing.T) {
+	segundos := 60
+	for _, plazo := range []*int{&segundos, nil} {
+		e, reloj := prepararPartidaConReloj(t, plazo, []string{"¿Quién?"})
+		id := e.Ronda.ID
+		for i, j := range e.Jugadores {
+			tr := e.AplicarEn(reloj.Ahora(), Comando{Nombre: ComandoVotar, SesionID: j.SesionID, RondaID: id, CandidatoID: j.ID})
+			if !tr.Aceptada || tr.Estado.Revision != e.Revision+1 {
+				t.Fatalf("voto %d: %+v", i, tr)
+			}
+			e = tr.Estado
+			if i < len(e.Jugadores)-1 && e.Fase != FaseTurnoAbierto {
+				t.Fatal("cierre anticipado")
+			}
+		}
+		if e.Fase != FaseResultado || e.Ronda != nil || len(e.Resultado.votos) != len(e.Jugadores) {
+			t.Fatal("el último voto debe cerrar y contar en el podio")
+		}
+		for _, j := range e.Jugadores {
+			if j.Aciertos != 1 {
+				t.Fatalf("empate mal puntuado: %+v", j)
+			}
+		}
+		if !e.CumplirPlazo(id, reloj.Ahora().Add(time.Minute)).Ignorada {
+			t.Fatal("el plazo no debe cerrar dos veces")
+		}
+	}
+}

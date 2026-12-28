@@ -713,15 +713,8 @@ func main() {
 	}
 	wsHostA.enviar(comando("host-voto", "votar", "r-1", 10, map[string]any{"candidato_id": candidatos[1].ID}))
 	wsHostA.recibirConfirmacion("host-voto", "votar", 11)
-	wsHostA.recibirSnapshot(11)
-	for _, c := range []*clienteWS{wsCarlosA, wsMariaA, wsPabloA, wsObsA} {
-		c.recibirSnapshot(11)
-	}
-
-	// Cierre (revisión 12): resultado agregado sin votos, autores ni ranking.
-	wsHostA.enviar(comando("a-cierre", "cerrar_ronda", "r-1", 11, nil))
-	wsHostA.recibirConfirmacion("a-cierre", "cerrar_ronda", 12)
-	resultado := wsHostA.recibirSnapshot(12)
+	// El último voto publica el resultado en la misma revisión.
+	resultado := wsHostA.recibirSnapshot(11)
 	exigir(resultado.Fase == dominio.FaseResultado && resultado.Resultado != nil, "A no cerró en resultado")
 	exigir(resultado.Progreso == nil, "el resultado no debe exponer progreso de votación")
 	podio := resultado.Resultado.Podio
@@ -734,11 +727,11 @@ func main() {
 		if c == wsHostA {
 			snap = resultado
 		} else {
-			snap = c.recibirSnapshot(12)
+			snap = c.recibirSnapshot(11)
 		}
 		exigir(snap.Fase == dominio.FaseResultado && snap.Resultado != nil && len(snap.Resultado.Podio) == 3,
 			"%s no recibió el resultado", c.nombre)
-		exigir(!bytes.Contains(c.ultimoCrudo, []byte("a-cierre")), "%s recibió la confirmación ajena de cierre", c.nombre)
+		exigir(!bytes.Contains(c.ultimoCrudo, []byte("host-voto")), "%s recibió la confirmación del último voto en el snapshot", c.nombre)
 		// El propio Pablo aparece en su tu.jugador, así que el bloque resultado
 		// se inspecciona por separado para excluir participantes fuera del podio.
 		var mapa map[string]json.RawMessage
@@ -748,19 +741,19 @@ func main() {
 		exigir(!bytes.Contains(mapa["resultado"], []byte("Pablo")), "%s: el resultado incluye a Pablo, fuera del podio", c.nombre)
 	}
 
-	// Avance a la ronda 2 (revisión 13) y finalización en ronda abierta (14).
-	wsHostA.enviar(comando("a-siguiente", "siguiente", nil, 12, nil))
-	wsHostA.recibirConfirmacion("a-siguiente", "siguiente", 13)
-	siguiente := wsHostA.recibirSnapshot(13)
+	// Avance a la ronda 2 (revisión 12) y finalización en ronda abierta (13).
+	wsHostA.enviar(comando("a-siguiente", "siguiente", nil, 11, nil))
+	wsHostA.recibirConfirmacion("a-siguiente", "siguiente", 12)
+	siguiente := wsHostA.recibirSnapshot(12)
 	exigir(siguiente.Fase == dominio.FaseTurnoAbierto && siguiente.Ronda != nil && siguiente.Ronda.Numero == 2 && siguiente.Ronda.ID != "r-1",
 		"la sala A no avanzó a la ronda 2")
 	for _, c := range []*clienteWS{wsCarlosA, wsMariaA, wsPabloA, wsObsA} {
-		snap := c.recibirSnapshot(13)
+		snap := c.recibirSnapshot(12)
 		exigir(snap.Fase == dominio.FaseTurnoAbierto && snap.Ronda != nil && snap.Ronda.Numero == 2, "%s no recibió la ronda 2", c.nombre)
 	}
-	wsHostA.enviar(comando("a-final", "finalizar", nil, 13, nil))
-	wsHostA.recibirConfirmacion("a-final", "finalizar", 14)
-	finalHost := wsHostA.recibirSnapshot(14)
+	wsHostA.enviar(comando("a-final", "finalizar", nil, 12, nil))
+	wsHostA.recibirConfirmacion("a-final", "finalizar", 13)
+	finalHost := wsHostA.recibirSnapshot(13)
 	exigir(finalHost.Fase == dominio.FaseFinalizado && len(finalHost.Clasificacion) == 4, "final de A inesperado: %+v", finalHost)
 	esperadaA := []dominio.ClasificacionSnapshot{
 		{Posicion: 1, Nombre: "Carlos", Avatar: "gato", Aciertos: 1},
@@ -773,7 +766,7 @@ func main() {
 	exigir(finalHost.Tu.Controles != nil && *finalHost.Tu.Controles == (dominio.ControlesSnapshot{}),
 		"controles encendidos en finalizado: %+v", finalHost.Tu.Controles)
 	for _, c := range []*clienteWS{wsCarlosA, wsMariaA, wsPabloA, wsObsA} {
-		snap := c.recibirSnapshot(14)
+		snap := c.recibirSnapshot(13)
 		exigir(snap.Fase == dominio.FaseFinalizado && len(snap.Clasificacion) == 4, "%s no recibió la clasificación final", c.nombre)
 		exigir(!bytes.Contains(c.ultimoCrudo, []byte("a-final")), "%s recibió la confirmación ajena de finalizar", c.nombre)
 		esperada, _ := json.Marshal(finalHost.Clasificacion)
@@ -782,18 +775,18 @@ func main() {
 	}
 
 	// Tras finalizar no se admiten comandos de juego: rechazo privado y estado
-	// intacto en la revisión 14.
-	wsHostA.enviar(comando("a-final-rechazo", "finalizar", nil, 14, nil))
+	// intacto en la revisión 13.
+	wsHostA.enviar(comando("a-final-rechazo", "finalizar", nil, 13, nil))
 	rechazoHost := wsHostA.recibirError("partida_finalizada")
 	exigir(rechazoHost.ID != nil && *rechazoHost.ID == "a-final-rechazo" &&
-		rechazoHost.Revision != nil && *rechazoHost.Revision == 14 && !rechazoHost.Reintentable,
+		rechazoHost.Revision != nil && *rechazoHost.Revision == 13 && !rechazoHost.Reintentable,
 		"rechazo de finalizar tras finalizar inesperado: %+v", rechazoHost)
-	wsCarlosA.enviar(comando("carlos-voto-final", "votar", "r-2", 14, map[string]any{"candidato_id": candidatos[1].ID}))
+	wsCarlosA.enviar(comando("carlos-voto-final", "votar", "r-2", 13, map[string]any{"candidato_id": candidatos[1].ID}))
 	rechazoVoto := wsCarlosA.recibirError("partida_finalizada")
 	exigir(rechazoVoto.ID != nil && *rechazoVoto.ID == "carlos-voto-final" &&
-		rechazoVoto.Revision != nil && *rechazoVoto.Revision == 14 && !rechazoVoto.Reintentable,
+		rechazoVoto.Revision != nil && *rechazoVoto.Revision == 13 && !rechazoVoto.Reintentable,
 		"rechazo de voto tras finalizar inesperado: %+v", rechazoVoto)
-	exigir(httpc.reanudar(pinA, hostA.Credencial).Revision == 14,
+	exigir(httpc.reanudar(pinA, hostA.Credencial).Revision == 13,
 		"un comando tras finalizar alteró la sala")
 
 	// Sin mensajes sobrantes antes de la prueba final.
@@ -802,13 +795,13 @@ func main() {
 	}
 
 	// Frame sobredimensionado tras autenticar: cierre 1009 y estado intacto.
-	enorme := append([]byte(`{"tipo":"comando","id":"grande","nombre":"finalizar","ronda_id":null,"version":14,"datos":{"texto":"`),
+	enorme := append([]byte(`{"tipo":"comando","id":"grande","nombre":"finalizar","ronda_id":null,"version":13,"datos":{"texto":"`),
 		bytes.Repeat([]byte("x"), limiteFrame)...)
 	enorme = append(enorme, []byte(`"}}`)...)
 	wsObsA.enviarCrudo(enorme)
 	exigir(wsObsA.esperarCierre(3*time.Second) == 1009, "el frame sobredimensionado no cerró con 1009")
 	wsHostA.sinMensaje(40 * time.Millisecond)
-	exigir(httpc.reanudar(pinA, hostA.Credencial).Revision == 14, "el frame sobredimensionado alteró la sala")
+	exigir(httpc.reanudar(pinA, hostA.Credencial).Revision == 13, "el frame sobredimensionado alteró la sala")
 
 	// Sala R (ilimitada): recarga tras votar, idempotencia sin doble voto,
 	// reemplazo de socket con cierre tardío, baja elegible en el turno actual

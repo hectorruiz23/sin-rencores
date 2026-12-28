@@ -141,7 +141,11 @@ func votarIntegracion(t *testing.T, p *Partida, ahora time.Time, sesionID, ronda
 		RondaID:     rondaID,
 		CandidatoID: candidatoID,
 	})
-	comprobarEventosIntegracion(t, tr, EventoVotoEmitido)
+	if tr.Estado.Fase == FaseResultado {
+		comprobarEventosIntegracion(t, tr, EventoRondaCerrada)
+	} else {
+		comprobarEventosIntegracion(t, tr, EventoVotoEmitido)
+	}
 	return tr
 }
 
@@ -230,12 +234,9 @@ func TestIntegracionPartidaCompletaCincoJugadores(t *testing.T) {
 		votarIntegracion(t, p, reloj.Ahora(), votante.Sesion.ID, "r-1", candidato.Jugador.ID)
 	}
 
-	reloj.Avanzar(25 * time.Second) // 30 s exactos desde el inicio
-	cierre1 := p.CumplirPlazo("r-1", reloj.Ahora())
-	if !cierre1.Aceptada || cierre1.Error != nil {
-		t.Fatalf("cierre por plazo de ronda 1 rechazado: %+v", cierre1)
+	if p.Estado().Fase != FaseResultado {
+		t.Fatal("la primera ronda debía cerrar con el último voto")
 	}
-	comprobarEventosIntegracion(t, cierre1, EventoRondaCerrada)
 	comprobarPodioIntegracion(t, p.Estado().Resultado, q1, []EntradaPodio{
 		{Nombre: "María", Avatar: "gata", Porcentaje: 60},
 		{Nombre: "Héctor", Avatar: "zorro", Porcentaje: 20},
@@ -290,12 +291,9 @@ func TestIntegracionPartidaCompletaCincoJugadores(t *testing.T) {
 		candidato := miembroPorNombre(t, p, voto.candidato)
 		votarIntegracion(t, p, reloj.Ahora(), votante.Sesion.ID, "r-2", candidato.Jugador.ID)
 	}
-	reloj.Avanzar(30 * time.Second)
-	cierre2 := p.CumplirPlazo("r-2", reloj.Ahora())
-	if !cierre2.Aceptada || cierre2.Error != nil {
-		t.Fatalf("cierre por plazo de ronda 2 rechazado: %+v", cierre2)
+	if p.Estado().Fase != FaseResultado {
+		t.Fatal("la segunda ronda debía cerrar con el último voto")
 	}
-	comprobarEventosIntegracion(t, cierre2, EventoRondaCerrada)
 	comprobarPodioIntegracion(t, p.Estado().Resultado, qSugerida, []EntradaPodio{
 		{Nombre: "María", Avatar: "gata", Porcentaje: 40},
 		{Nombre: "Pablo", Avatar: "mapache", Porcentaje: 40},
@@ -330,7 +328,7 @@ func TestIntegracionPartidaCompletaCincoJugadores(t *testing.T) {
 	// Ronda 3: hay votos abiertos, pero el anfitrión finaliza manualmente antes
 	// del cierre. La ronda se descarta y no modifica el ranking acumulado.
 	carlos := miembroPorNombre(t, p, "Carlos")
-	for _, nombre := range ordenEsperado {
+	for _, nombre := range ordenEsperado[:4] {
 		votante := miembroPorNombre(t, p, nombre)
 		votarIntegracion(t, p, reloj.Ahora(), votante.Sesion.ID, "r-3", carlos.Jugador.ID)
 	}
@@ -656,12 +654,6 @@ func TestIntegracionAnfitrionDirectorSinVoto(t *testing.T) {
 	votarIntegracion(t, p, reloj.Ahora(), bruno.Sesion.ID, rondaID, ana.Jugador.ID)
 	votarIntegracion(t, p, reloj.Ahora(), carla.Sesion.ID, rondaID, ana.Jugador.ID)
 
-	cierre := aplicarIntegracion(t, p, reloj.Ahora(), Comando{
-		Nombre:   ComandoCerrarRonda,
-		SesionID: directorID,
-		RondaID:  rondaID,
-	})
-	comprobarEventosIntegracion(t, cierre, EventoRondaCerrada)
 	comprobarPodioIntegracion(t, p.Estado().Resultado, q1, []EntradaPodio{
 		{Nombre: "Ana", Avatar: "zorro", Porcentaje: 67},
 		{Nombre: "Bruno", Avatar: "gata", Porcentaje: 33},
@@ -752,16 +744,14 @@ func TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado(t *testing.T)
 	ana := miembroPorNombre(t, p, "Ana")
 	bruno := miembroPorNombre(t, p, "Bruno")
 	carla := miembroPorNombre(t, p, "Carla")
-	for _, votante := range []miembroIntegracion{host, ana, bruno, carla} {
+	for _, votante := range []miembroIntegracion{host, ana, carla} {
 		votarIntegracion(t, p, reloj.Ahora(), votante.Sesion.ID, ronda1, ana.Jugador.ID)
 	}
 
 	// Carla sale antes de cerrar la primera ronda; su voto y su acierto se
 	// conservan para la clasificación final.
 	comprobarEventosIntegracion(t, p.DesconectarSesionEn(reloj.Ahora(), carla.Sesion.ID), EventoSesionDesconectada)
-	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
-		Nombre: ComandoCerrarRonda, SesionID: host.Sesion.ID, RondaID: ronda1,
-	}), EventoRondaCerrada)
+	votarIntegracion(t, p, reloj.Ahora(), bruno.Sesion.ID, ronda1, ana.Jugador.ID)
 	comprobarPodioIntegracion(t, p.Estado().Resultado, q1, []EntradaPodio{
 		{Nombre: "Ana", Avatar: "gato", Porcentaje: 100},
 	})
@@ -796,9 +786,7 @@ func TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado(t *testing.T)
 	} {
 		votarIntegracion(t, p, reloj.Ahora(), voto.votante.Sesion.ID, ronda2, voto.candidato.Jugador.ID)
 	}
-	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
-		Nombre: ComandoCerrarRonda, SesionID: host.Sesion.ID, RondaID: ronda2,
-	}), EventoRondaCerrada)
+
 	comprobarPodioIntegracion(t, p.Estado().Resultado, q2, []EntradaPodio{
 		{Nombre: "Bruno", Avatar: "oso", Porcentaje: 75},
 		{Nombre: "Ana", Avatar: "gato", Porcentaje: 25},
@@ -817,7 +805,7 @@ func TestIntegracionFinalConEmpateAltaTardiaSalidaYTurnoDescartado(t *testing.T)
 	if p.Estado().Ronda.Pregunta != q3 {
 		t.Fatalf("ronda 3 = %q, esperaba %q", p.Estado().Ronda.Pregunta, q3)
 	}
-	for _, votante := range []miembroIntegracion{host, ana, bruno, daniel} {
+	for _, votante := range []miembroIntegracion{host, ana, bruno} {
 		votarIntegracion(t, p, reloj.Ahora(), votante.Sesion.ID, ronda3, daniel.Jugador.ID)
 	}
 	comprobarEventosIntegracion(t, aplicarIntegracion(t, p, reloj.Ahora(), Comando{
@@ -936,8 +924,7 @@ func TestIntegracionDosSalasConEstadosDistintos(t *testing.T) {
 	aplicarIntegracion(t, pA, relojA.Ahora(), Comando{Nombre: ComandoIniciarPartida, SesionID: hostA})
 	hectorA := miembroPorNombre(t, pA, "Héctor")
 	mariaA := miembroPorNombre(t, pA, "María")
-	pabloA := miembroPorNombre(t, pA, "Pablo")
-	for _, m := range []miembroIntegracion{hectorA, mariaA, pabloA} {
+	for _, m := range []miembroIntegracion{hectorA, mariaA} {
 		votarIntegracion(t, pA, relojA.Ahora(), m.Sesion.ID, pA.Estado().Ronda.ID, mariaA.Jugador.ID)
 	}
 	aplicarIntegracion(t, pA, relojA.Ahora(), Comando{
@@ -973,12 +960,6 @@ func TestIntegracionDosSalasConEstadosDistintos(t *testing.T) {
 	for _, m := range []miembroIntegracion{anaB, brunoB, carlaB} {
 		votarIntegracion(t, pB, relojB.Ahora(), m.Sesion.ID, rondaB, carlaB.Jugador.ID)
 	}
-	cierreB := aplicarIntegracion(t, pB, relojB.Ahora(), Comando{
-		Nombre:   ComandoCerrarRonda,
-		SesionID: hostB,
-		RondaID:  rondaB,
-	})
-	comprobarEventosIntegracion(t, cierreB, EventoRondaCerrada)
 
 	if pA.Estado().Fase != FaseTurnoAbierto || pA.Estado().Ronda == nil ||
 		pA.Estado().Ronda.Pregunta != "¿Pregunta A1?" {
