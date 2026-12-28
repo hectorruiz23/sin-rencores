@@ -59,7 +59,7 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
   text-align: center;
 }
 .portada header, .accesos { width: min(100%, 28rem); }
-.portada__sello, .portada__pie { margin: 0; font-size: .94rem; font-weight: 700; }
+.portada__sello { margin: 0; font-size: .94rem; font-weight: 700; }
 .portada__sello { display: inline-block; padding: .3em 1em; background: var(--rosa); border: 2px solid; border-radius: 2em; }
 .portada__titulo {
   display: grid;
@@ -101,7 +101,6 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
 .accesos { display: grid; gap: 15px; }
 .accesos .boton { min-height: 56px; font-size: 1.16rem; }
 .accesos .acceso-tv { background: var(--lavanda); }
-.portada__pie { color: var(--texto-secundario); font-size: .84rem; }
 .portada__queja-hueco {
   display: flex;
   align-items: center;
@@ -141,6 +140,7 @@ h1, h2, .pregunta-activa, .podio__porcentaje {
 /* El nombre del juego es secundario durante una partida. */
 .shell--sesion { padding-top: max(20px,env(safe-area-inset-top)); }
 .shell .cabecera h1 {
+  text-transform: lowercase;
   width: fit-content;
   font-size: clamp(1.05rem,2.1vw,2.1rem);
   letter-spacing: -.065em;

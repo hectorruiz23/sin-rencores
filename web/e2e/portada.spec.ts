@@ -84,7 +84,6 @@ async function medirPortada(page: Page) {
       header: caja('.portada header'),
       titulo: caja('.portada__titulo'),
       nav: caja('.accesos'),
-      pie: caja('.portada__pie'),
       sonido: caja('.portada__sonido'),
     }
   })
@@ -119,6 +118,7 @@ test('recorre la secuencia de toques en 320 px sin saltos ni desbordamiento', as
   try {
     await page.goto('/')
     await expect(titulo(page)).toHaveText('Sin Rencores')
+    await expect(page.getByText('Un móvil por persona. La tele es opcional.')).toHaveCount(0)
     const base = await medirPortada(page)
     expect(base.documento).toBeLessThanOrEqual(320)
     expect(base.cuerpo).toBeLessThanOrEqual(320)
@@ -156,7 +156,7 @@ test('recorre la secuencia de toques en 320 px sin saltos ni desbordamiento', as
         320,
       )
       expect(medidas.cuerpo, `${paso}: ancho cuerpo`).toBeLessThanOrEqual(320)
-      for (const clave of ['titulo', 'nav', 'pie', 'sonido'] as const) {
+      for (const clave of ['titulo', 'nav', 'sonido'] as const) {
         const actual = medidas[clave]
         const inicial = base[clave]
         expect(actual, `${paso}: falta ${clave}`).not.toBeNull()

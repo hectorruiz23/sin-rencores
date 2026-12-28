@@ -283,9 +283,6 @@ export function Inicio() {
             Ver la partida en la televisión
           </a>
         </nav>
-        <p className="portada__pie">
-          Un móvil por persona. La tele es opcional.
-        </p>
         <button
           type="button"
           className="boton boton--texto portada__sonido"
