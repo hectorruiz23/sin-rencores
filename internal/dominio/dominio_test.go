@@ -9,6 +9,10 @@ import (
 
 func intPtr(v int) *int { return &v }
 
+func preguntasPendientes(e Estado) int {
+	return len(e.colaPreferente) + len(e.colaBase)
+}
+
 func crearSala(t *testing.T, modalidad Modalidad, preguntas []string) Estado {
 	t.Helper()
 	cfg := Configuracion{
@@ -789,8 +793,8 @@ func TestBajaEntreRondasMinimoEsperarOFinalizar(t *testing.T) {
 		if e.Fase != FaseEsperaPregunta || e.Ronda != nil || e.Resultado != nil {
 			t.Fatalf("estado tras saltar bajo mínimo = fase %s ronda %v resultado %v", e.Fase, e.Ronda, e.Resultado)
 		}
-		if len(e.colaPreguntas) != 1 {
-			t.Errorf("la pregunta pendiente debe conservarse en espera: %d", len(e.colaPreguntas))
+		if preguntasPendientes(e) != 1 {
+			t.Errorf("la pregunta pendiente debe conservarse en espera: %d", preguntasPendientes(e))
 		}
 
 		antes := e
@@ -978,9 +982,9 @@ func TestTransicionesAnfitrionRevisionEIDs(t *testing.T) {
 	tr = aplicarOK(t, e, ComandoSiguiente, sesionHost, "")
 	comprobarRevision(t, tr, anterior)
 	e = tr.Estado
-	if e.Fase != FaseEsperaPregunta || e.Ronda != nil || e.Resultado != nil || len(e.colaPreguntas) != 0 {
+	if e.Fase != FaseEsperaPregunta || e.Ronda != nil || e.Resultado != nil || preguntasPendientes(e) != 0 {
 		t.Fatalf("espera de pregunta incorrecta: fase %s ronda %v resultado %v cola %d",
-			e.Fase, e.Ronda, e.Resultado, len(e.colaPreguntas))
+			e.Fase, e.Ronda, e.Resultado, preguntasPendientes(e))
 	}
 
 	// Finalizar desde espera deja la clasificación con todos los jugadores.
@@ -1016,9 +1020,9 @@ func TestFinalizarDescartaRondaAbiertaYColaYConservaPuntosCerrados(t *testing.T)
 			t.Errorf("revisión = %d, esperaba %d", tr.Estado.Revision, antes+1)
 		}
 		e = tr.Estado
-		if e.Fase != FaseFinalizado || e.Ronda != nil || e.Resultado != nil || len(e.colaPreguntas) != 0 {
+		if e.Fase != FaseFinalizado || e.Ronda != nil || e.Resultado != nil || preguntasPendientes(e) != 0 {
 			t.Fatalf("final desde turno incorrecto: fase %s ronda %v resultado %v cola %d",
-				e.Fase, e.Ronda, e.Resultado, len(e.colaPreguntas))
+				e.Fase, e.Ronda, e.Resultado, preguntasPendientes(e))
 		}
 		if len(e.Clasificacion) != MinJugadores {
 			t.Errorf("clasificación = %d, esperaba %d", len(e.Clasificacion), MinJugadores)
@@ -1047,7 +1051,7 @@ func TestFinalizarDescartaRondaAbiertaYColaYConservaPuntosCerrados(t *testing.T)
 			t.Fatalf("final desde resultado incorrecto: fase %s resultado %v ronda %v",
 				tr.Estado.Fase, tr.Estado.Resultado, tr.Estado.Ronda)
 		}
-		if len(tr.Estado.colaPreguntas) != 0 {
+		if preguntasPendientes(tr.Estado) != 0 {
 			t.Error("finalizar debe descartar la cola pendiente")
 		}
 		posiciones := make([]int, len(tr.Estado.Clasificacion))

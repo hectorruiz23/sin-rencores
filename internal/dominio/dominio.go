@@ -3,7 +3,11 @@
 package dominio
 
 import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
 	"fmt"
+	"math/rand"
 	"sort"
 	"strings"
 	"unicode"
@@ -18,7 +22,75 @@ const (
 	// MinNombre y MaxNombre limitan el nombre ya normalizado.
 	MinNombre = 1
 	MaxNombre = 24
+	// MinPregunta y MaxPregunta limitan la pregunta ya normalizada.
+	MinPregunta = 3
+	MaxPregunta = 200
 )
+
+//go:embed catalogo_preguntas.json
+var catalogoPreguntasJSON []byte
+
+var catalogoBase = cargarCatalogoEmbebido()
+
+type archivoCatalogo struct {
+	Version   int      `json:"version"`
+	Preguntas []string `json:"preguntas"`
+}
+
+func cargarCatalogoEmbebido() []string {
+	dec := json.NewDecoder(bytes.NewReader(catalogoPreguntasJSON))
+	dec.DisallowUnknownFields()
+	var archivo archivoCatalogo
+	if err := dec.Decode(&archivo); err != nil {
+		panic(fmt.Sprintf("dominio: catálogo embebido inválido: %v", err))
+	}
+	if archivo.Version != 1 {
+		panic(fmt.Sprintf("dominio: versión de catálogo embebido no soportada: %d", archivo.Version))
+	}
+	if len(archivo.Preguntas) < 12 {
+		panic("dominio: el catálogo embebido necesita al menos 12 preguntas")
+	}
+	vistas := make(map[string]bool, len(archivo.Preguntas))
+	for _, pregunta := range archivo.Preguntas {
+		normalizada, ok := normalizarPregunta(pregunta)
+		if !ok || normalizada != pregunta {
+			panic(fmt.Sprintf("dominio: pregunta de catálogo inválida o sin normalizar: %q", pregunta))
+		}
+		clave := strings.ToLower(normalizada)
+		if vistas[clave] {
+			panic(fmt.Sprintf("dominio: pregunta de catálogo duplicada: %q", pregunta))
+		}
+		vistas[clave] = true
+	}
+	return append([]string(nil), archivo.Preguntas...)
+}
+
+// Catalogo devuelve una copia del catálogo base embebido en su orden original.
+func Catalogo() []string {
+	return append([]string(nil), catalogoBase...)
+}
+
+// FuentePreguntas decide de dónde salen las preguntas base de una sala.
+type FuentePreguntas string
+
+const (
+	// FuenteCatalogo usa el catálogo embebido barajado una sola vez al crear la sala.
+	FuenteCatalogo FuentePreguntas = "catalogo"
+	// FuentePropias usa solo la lista propia en el orden indicado.
+	FuentePropias FuentePreguntas = "propias"
+	// FuenteMezcla usa la lista propia en orden y después el catálogo barajado.
+	FuenteMezcla FuentePreguntas = "mezcla"
+)
+
+// GeneradorAleatorio abstrae la aleatoriedad para barajar el catálogo.
+// *rand.Rand satisface esta interfaz.
+type GeneradorAleatorio interface {
+	Intn(n int) int
+}
+
+type aleatorioGlobal struct{}
+
+func (aleatorioGlobal) Intn(n int) int { return rand.Intn(n) }
 
 // Rol identifica los permisos de una sesión.
 type Rol string
@@ -63,11 +135,12 @@ const (
 type NombreComando string
 
 const (
-	ComandoIniciarPartida NombreComando = "iniciar_partida"
-	ComandoSaltarPregunta NombreComando = "saltar_pregunta"
-	ComandoCerrarRonda    NombreComando = "cerrar_ronda"
-	ComandoSiguiente      NombreComando = "siguiente"
-	ComandoFinalizar      NombreComando = "finalizar"
+	ComandoIniciarPartida  NombreComando = "iniciar_partida"
+	ComandoAportarPregunta NombreComando = "aportar_pregunta"
+	ComandoSaltarPregunta  NombreComando = "saltar_pregunta"
+	ComandoCerrarRonda     NombreComando = "cerrar_ronda"
+	ComandoSiguiente       NombreComando = "siguiente"
+	ComandoFinalizar       NombreComando = "finalizar"
 )
 
 // CodigoError es un código estable de rechazo.
@@ -165,7 +238,16 @@ type Configuracion struct {
 	Modalidad     Modalidad
 	TemporizadorS *int
 	Anfitrion     *Perfil
-	Preguntas     []string
+	// Preguntas es una lista propia explícita en orden. Se conserva para
+	// compatibilidad y para construir salas sin texto por líneas.
+	Preguntas []string
+	// PreguntasPropias es la lista propia en texto plano, una pregunta por línea.
+	PreguntasPropias string
+	// Fuente elige catálogo, lista propia o mezcla. Vacío equivale a propias si
+	// hay lista propia y a cola vacía si no la hay.
+	Fuente FuentePreguntas
+	// Aleatorio baraja el catálogo una sola vez. Si es nil se usa math/rand.
+	Aleatorio GeneradorAleatorio
 }
 
 // Sesion es una conexión lógica con rol propio. La participación es un campo
@@ -257,6 +339,7 @@ const (
 	EventoObservadorEntrado  = "observador_entrado"
 	EventoSesionDesconectada = "sesion_desconectada"
 	EventoPartidaIniciada    = "partida_iniciada"
+	EventoPreguntaAportada   = "pregunta_aportada"
 	EventoRondaAbierta       = "ronda_abierta"
 	EventoRondaSaltada       = "ronda_saltada"
 	EventoRondaCerrada       = "ronda_cerrada"
@@ -279,7 +362,11 @@ type Estado struct {
 	Resultado         *Resultado
 	Clasificacion     []EntradaClasificacion
 
-	colaPreguntas    []string
+	// La cola pendiente es privada y nunca guarda autor. La preferente mezcla
+	// aportes del anfitrión y de invitados en orden FIFO; la base conserva el
+	// orden resultante del catálogo o la lista propia.
+	colaPreferente   []string
+	colaBase         []string
 	secuenciaSesion  int
 	secuenciaJugador int
 	secuenciaRonda   int
@@ -287,11 +374,12 @@ type Estado struct {
 
 // Comando es una orden ya autenticada. RondaID vacío equivale a null: se exige
 // vacío en los comandos sin alcance de ronda y coincidente con la ronda activa
-// en los que sí lo tienen.
+// en los que sí lo tienen. Texto solo se usa en aportar_pregunta.
 type Comando struct {
 	Nombre   NombreComando
 	SesionID string
 	RondaID  string
+	Texto    string
 }
 
 // SolicitudAltaJugador contiene los datos sin normalizar de un alta de jugador.
@@ -319,19 +407,8 @@ func NuevaSala(cfg Configuracion) (Estado, *ErrorDominio) {
 		return Estado{}, nuevoError(CodigoEntradaInvalida)
 	}
 
-	e := Estado{
-		PIN:           cfg.PIN,
-		Modalidad:     cfg.Modalidad,
-		TemporizadorS: copiarTemporizador(cfg.TemporizadorS),
-		Fase:          FaseLobby,
-		Revision:      1,
-		colaPreguntas: append([]string(nil), cfg.Preguntas...),
-	}
-	e.secuenciaSesion = 1
-	e.AnfitrionSesionID = idSesion(e.secuenciaSesion)
-
-	switch cfg.Modalidad {
-	case ModalidadAnfitrionJugador:
+	nombreAnfitrion := ""
+	if cfg.Modalidad == ModalidadAnfitrionJugador {
 		if cfg.Anfitrion == nil {
 			return Estado{}, nuevoError(CodigoEntradaInvalida)
 		}
@@ -339,11 +416,34 @@ func NuevaSala(cfg Configuracion) (Estado, *ErrorDominio) {
 		if !okNombre || !avatarValido(cfg.Anfitrion.Avatar) {
 			return Estado{}, nuevoError(CodigoEntradaInvalida)
 		}
+		nombreAnfitrion = nombre
+	} else if cfg.Anfitrion != nil {
+		return Estado{}, nuevoError(CodigoEntradaInvalida)
+	}
+
+	base, err := construirPreguntasBase(cfg)
+	if err != nil {
+		return Estado{}, err
+	}
+
+	e := Estado{
+		PIN:           cfg.PIN,
+		Modalidad:     cfg.Modalidad,
+		TemporizadorS: copiarTemporizador(cfg.TemporizadorS),
+		Fase:          FaseLobby,
+		Revision:      1,
+		colaBase:      base,
+	}
+	e.secuenciaSesion = 1
+	e.AnfitrionSesionID = idSesion(e.secuenciaSesion)
+
+	switch cfg.Modalidad {
+	case ModalidadAnfitrionJugador:
 		e.secuenciaJugador = 1
 		jugador := Jugador{
 			ID:        idJugador(e.secuenciaJugador),
 			SesionID:  e.AnfitrionSesionID,
-			Nombre:    nombre,
+			Nombre:    nombreAnfitrion,
 			Avatar:    cfg.Anfitrion.Avatar,
 			Conectado: true,
 		}
@@ -356,9 +456,6 @@ func NuevaSala(cfg Configuracion) (Estado, *ErrorDominio) {
 		})
 		e.Jugadores = append(e.Jugadores, jugador)
 	case ModalidadAnfitrionDirector:
-		if cfg.Anfitrion != nil {
-			return Estado{}, nuevoError(CodigoEntradaInvalida)
-		}
 		e.Sesiones = append(e.Sesiones, Sesion{
 			ID:            e.AnfitrionSesionID,
 			Rol:           RolAnfitrionDirector,
@@ -369,14 +466,117 @@ func NuevaSala(cfg Configuracion) (Estado, *ErrorDominio) {
 	return e, nil
 }
 
-// Aplicar valida y aplica un comando del anfitrión. Orden de validación:
+func construirPreguntasBase(cfg Configuracion) ([]string, *ErrorDominio) {
+	propias, hayPropias, err := resolverListaPropia(cfg)
+	if err != nil {
+		return nil, err
+	}
+	switch cfg.Fuente {
+	case "":
+		if hayPropias {
+			return propias, nil
+		}
+		return nil, nil
+	case FuenteCatalogo:
+		if hayPropias {
+			return nil, nuevoError(CodigoEntradaInvalida)
+		}
+		return catalogoBarajado(cfg.Aleatorio), nil
+	case FuentePropias:
+		if !hayPropias {
+			return nil, nuevoError(CodigoEntradaInvalida)
+		}
+		return propias, nil
+	case FuenteMezcla:
+		if !hayPropias {
+			return nil, nuevoError(CodigoEntradaInvalida)
+		}
+		base := make([]string, 0, len(propias)+len(catalogoBase))
+		base = append(base, propias...)
+		base = append(base, catalogoBarajado(cfg.Aleatorio)...)
+		return base, nil
+	default:
+		return nil, nuevoError(CodigoEntradaInvalida)
+	}
+}
+
+func resolverListaPropia(cfg Configuracion) ([]string, bool, *ErrorDominio) {
+	haySlice := len(cfg.Preguntas) > 0
+	hayTexto := strings.TrimSpace(cfg.PreguntasPropias) != ""
+	if haySlice && hayTexto {
+		return nil, false, nuevoError(CodigoEntradaInvalida)
+	}
+	if haySlice {
+		resultado := make([]string, 0, len(cfg.Preguntas))
+		for _, pregunta := range cfg.Preguntas {
+			normalizada, ok := normalizarPregunta(pregunta)
+			if !ok {
+				return nil, false, nuevoError(CodigoEntradaInvalida)
+			}
+			resultado = append(resultado, normalizada)
+		}
+		return resultado, true, nil
+	}
+	if !hayTexto {
+		return nil, false, nil
+	}
+	texto := strings.ReplaceAll(cfg.PreguntasPropias, "\r\n", "\n")
+	texto = strings.ReplaceAll(texto, "\r", "\n")
+	resultado := make([]string, 0)
+	for _, linea := range strings.Split(texto, "\n") {
+		if strings.TrimSpace(linea) == "" {
+			continue
+		}
+		normalizada, ok := normalizarPregunta(linea)
+		if !ok {
+			return nil, false, nuevoError(CodigoEntradaInvalida)
+		}
+		resultado = append(resultado, normalizada)
+	}
+	if len(resultado) == 0 {
+		return nil, false, nil
+	}
+	return resultado, true, nil
+}
+
+func catalogoBarajado(aleatorio GeneradorAleatorio) []string {
+	if aleatorio == nil {
+		aleatorio = aleatorioGlobal{}
+	}
+	preguntas := Catalogo()
+	for i := len(preguntas) - 1; i > 0; i-- {
+		j := aleatorio.Intn(i + 1)
+		if j < 0 || j > i {
+			panic(fmt.Sprintf("dominio: índice aleatorio fuera de rango: %d (n=%d)", j, i+1))
+		}
+		preguntas[i], preguntas[j] = preguntas[j], preguntas[i]
+	}
+	return preguntas
+}
+
+// Aplicar valida y aplica un comando autenticado. Orden de validación:
 // forma, sesión/permiso, fase/final, ronda y condiciones de dominio.
 func (e Estado) Aplicar(c Comando) Transicion {
 	if !comandoConocido(c.Nombre) {
 		return rechazar(e, CodigoFormatoInvalido)
 	}
 	sesion, existe := e.buscarSesion(c.SesionID)
-	if !existe || !sesion.EsAnfitrion() {
+	if !existe {
+		return rechazar(e, CodigoPermisoDenegado)
+	}
+	if c.Nombre == ComandoAportarPregunta {
+		if !rolPuedeAportar(sesion.Rol) {
+			return rechazar(e, CodigoPermisoDenegado)
+		}
+		if e.Fase == FaseFinalizado {
+			return rechazar(e, CodigoPartidaFinalizada)
+		}
+		if c.RondaID != "" {
+			return rechazar(e, CodigoRondaInvalida)
+		}
+		return e.aportarPregunta(c.Texto)
+	}
+	if !sesion.EsAnfitrion() {
 		return rechazar(e, CodigoPermisoDenegado)
 	}
 	if e.Fase == FaseFinalizado {
@@ -394,7 +594,7 @@ func (e Estado) Aplicar(c Comando) Transicion {
 		if e.CantidadJugadoresActivos() < MinJugadores {
 			return rechazar(e, CodigoMinimoJugadores)
 		}
-		if len(e.colaPreguntas) == 0 {
+		if !e.HayPreguntaPendiente() {
 			return rechazar(e, CodigoSinPreguntaPendiente)
 		}
 		n := e.clonar()
@@ -578,6 +778,39 @@ func (e Estado) CantidadJugadoresActivos() int {
 	return total
 }
 
+// HayPreguntaPendiente indica si la cola privada tiene alguna pregunta sin
+// consumir. No revela su texto, su autor ni cuántas quedan.
+func (e Estado) HayPreguntaPendiente() bool {
+	return len(e.colaPreferente) > 0 || len(e.colaBase) > 0
+}
+
+func (e Estado) aportarPregunta(texto string) Transicion {
+	normalizada, ok := normalizarPregunta(texto)
+	if !ok {
+		return rechazar(e, CodigoPreguntaInvalida)
+	}
+	n := e.clonar()
+	n.Revision++
+	n.colaPreferente = append(n.colaPreferente, normalizada)
+	return aceptar(n, Evento{
+		Tipo: EventoPreguntaAportada, Revision: n.Revision, Fase: n.Fase,
+	})
+}
+
+func (n *Estado) consumirSiguientePregunta() (string, bool) {
+	if len(n.colaPreferente) > 0 {
+		pregunta := n.colaPreferente[0]
+		n.colaPreferente = append([]string(nil), n.colaPreferente[1:]...)
+		return pregunta, true
+	}
+	if len(n.colaBase) > 0 {
+		pregunta := n.colaBase[0]
+		n.colaBase = append([]string(nil), n.colaBase[1:]...)
+		return pregunta, true
+	}
+	return "", false
+}
+
 func (e Estado) buscarSesion(sesionID string) (Sesion, bool) {
 	for _, s := range e.Sesiones {
 		if s.ID == sesionID {
@@ -596,7 +829,7 @@ func (e Estado) saltarPregunta() Transicion {
 	eventos := []Evento{{
 		Tipo: EventoRondaSaltada, Revision: n.Revision, Fase: n.Fase, RondaID: rondaID,
 	}}
-	if len(n.colaPreguntas) > 0 && n.CantidadJugadoresActivos() >= MinJugadores {
+	if n.HayPreguntaPendiente() && n.CantidadJugadoresActivos() >= MinJugadores {
 		n.abrirSiguienteRonda()
 		eventos = append(eventos, Evento{
 			Tipo: EventoRondaAbierta, Revision: n.Revision, Fase: n.Fase, RondaID: n.Ronda.ID,
@@ -626,7 +859,7 @@ func (e Estado) cerrarRonda() Transicion {
 }
 
 func (e Estado) siguiente() Transicion {
-	if e.Fase == FaseResultado && len(e.colaPreguntas) == 0 {
+	if e.Fase == FaseResultado && !e.HayPreguntaPendiente() {
 		n := e.clonar()
 		n.Revision++
 		n.Resultado = nil
@@ -635,7 +868,7 @@ func (e Estado) siguiente() Transicion {
 			Tipo: EventoEsperaPregunta, Revision: n.Revision, Fase: n.Fase,
 		})
 	}
-	if len(e.colaPreguntas) == 0 {
+	if !e.HayPreguntaPendiente() {
 		return rechazar(e, CodigoSinPreguntaPendiente)
 	}
 	if e.CantidadJugadoresActivos() < MinJugadores {
@@ -655,7 +888,8 @@ func (e Estado) finalizar() Transicion {
 	n.Revision++
 	n.Ronda = nil
 	n.Resultado = nil
-	n.colaPreguntas = nil
+	n.colaPreferente = nil
+	n.colaBase = nil
 	n.Fase = FaseFinalizado
 	n.Clasificacion = n.calcularClasificacion()
 	return aceptar(n, Evento{
@@ -664,8 +898,10 @@ func (e Estado) finalizar() Transicion {
 }
 
 func (n *Estado) abrirSiguienteRonda() {
-	pregunta := n.colaPreguntas[0]
-	n.colaPreguntas = append([]string(nil), n.colaPreguntas[1:]...)
+	pregunta, ok := n.consumirSiguientePregunta()
+	if !ok {
+		panic("dominio: no se puede abrir ronda sin pregunta pendiente")
+	}
 	n.secuenciaRonda++
 	rondaID := idRonda(n.secuenciaRonda)
 	votantes := make([]string, 0, len(n.Jugadores))
@@ -727,7 +963,8 @@ func (e Estado) clonar() Estado {
 		n.Resultado = &resultado
 	}
 	n.Clasificacion = append([]EntradaClasificacion(nil), e.Clasificacion...)
-	n.colaPreguntas = append([]string(nil), e.colaPreguntas...)
+	n.colaPreferente = append([]string(nil), e.colaPreferente...)
+	n.colaBase = append([]string(nil), e.colaBase...)
 	return n
 }
 
@@ -741,7 +978,17 @@ func rechazar(e Estado, codigo CodigoError) Transicion {
 
 func comandoConocido(nombre NombreComando) bool {
 	switch nombre {
-	case ComandoIniciarPartida, ComandoSaltarPregunta, ComandoCerrarRonda, ComandoSiguiente, ComandoFinalizar:
+	case ComandoIniciarPartida, ComandoAportarPregunta, ComandoSaltarPregunta,
+		ComandoCerrarRonda, ComandoSiguiente, ComandoFinalizar:
+		return true
+	default:
+		return false
+	}
+}
+
+func rolPuedeAportar(rol Rol) bool {
+	switch rol {
+	case RolAnfitrionJugador, RolAnfitrionDirector, RolJugador:
 		return true
 	default:
 		return false
@@ -787,6 +1034,23 @@ func normalizarNombre(entrada string) (string, bool) {
 
 func claveNombre(nombre string) string {
 	return strings.ToLower(nombre)
+}
+
+func normalizarPregunta(entrada string) (string, bool) {
+	for _, r := range entrada {
+		if unicode.IsControl(r) {
+			return "", false
+		}
+	}
+	normalizada := strings.Join(strings.Fields(entrada), " ")
+	if normalizada == "" {
+		return "", false
+	}
+	longitud := utf8.RuneCountInString(normalizada)
+	if longitud < MinPregunta || longitud > MaxPregunta {
+		return "", false
+	}
+	return normalizada, true
 }
 
 func avatarValido(avatar string) bool {
