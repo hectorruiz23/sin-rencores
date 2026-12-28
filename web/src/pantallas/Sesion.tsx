@@ -321,35 +321,37 @@ export function VistaSesion({
     if (esLobby) {
       return (
         <>
-          <InvitacionSala
-            pin={snapshot.sala.pin}
-            urlPublica={snapshot.sala.url_publica}
-            esObservador={esObservador}
-            origen={origen}
-          />
+          <div className="lobby-contenido">
+            <InvitacionSala
+              pin={snapshot.sala.pin}
+              urlPublica={snapshot.sala.url_publica}
+              esObservador={esObservador}
+              origen={origen}
+            />
 
-          <Lista
-            titulo="Participantes"
-            contador={`${jugadores.length}/20`}
-            columnas={esObservador}
-            desplazable={!esObservador && jugadores.length > 6}
-          >
-            {jugadores.map((jugador) => (
-              <ElementoLista
-                key={jugador.id}
-                avatar={jugador.avatar}
-                nombre={jugador.nombre}
-                marca={jugador.anfitrion ? 'Anfitrión' : undefined}
-                propio={propio?.id === jugador.id}
-              />
-            ))}
-          </Lista>
+            <Lista
+              titulo="Participantes"
+              contador={`${jugadores.length}/20`}
+              columnas={esObservador}
+              desplazable={!esObservador && jugadores.length > 6}
+            >
+              {jugadores.map((jugador) => (
+                <ElementoLista
+                  key={jugador.id}
+                  avatar={jugador.avatar}
+                  nombre={jugador.nombre}
+                  marca={jugador.anfitrion ? 'Anfitrión' : undefined}
+                  propio={propio?.id === jugador.id}
+                />
+              ))}
+            </Lista>
 
-          {jugadores.length === 0 && (
-            <p className="notice">
-              Todavía no hay jugadores. Comparte el PIN o el enlace público.
-            </p>
-          )}
+            {jugadores.length === 0 && (
+              <p className="notice">
+                Todavía no hay jugadores. Comparte el PIN o el enlace público.
+              </p>
+            )}
+          </div>
 
           {compositor('compositor-pregunta--lobby')}
 

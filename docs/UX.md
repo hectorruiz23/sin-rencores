@@ -88,7 +88,7 @@ Con `prefers-reduced-motion: reduce` activo:
 
 - Márgenes laterales de 16 px (contenido de 328 px) y respeto de `env(safe-area-inset-top/bottom/left/right)`.
 - Botones y controles táctiles de al menos 44×44 px; las acciones principales («Crear sala», «Iniciar partida», «Siguiente», «Reanudar», «Finalizar partida») miden 56 px de alto; cada candidato es una tarjeta-botón de al menos 64 px de alto, con 8 px de separación entre objetivos.
-- La lista de candidatos se presenta en dos columnas y se desplaza dentro de la pantalla; con 20 personas hay 10 filas, todas en el DOM y alcanzables. La barra inferior fija muestra el voto propio y la acción principal, con relleno inferior suficiente para no tapar la última fila.
+- La lista de candidatos se presenta en dos columnas y se desplaza dentro de la pantalla; con 20 personas hay 10 filas, todas en el DOM y alcanzables. La barra inferior fija muestra el voto propio y la acción principal, con relleno inferior suficiente para no tapar la última fila. El contenedor desplazable de candidatos tiene 8 px de relleno interior para que el anillo de foco visible (3 px de grosor más 3 px de separación) no se recorte en los bordes.
 - Los controles secundarios del anfitrión se agrupan en una hoja inferior («Más opciones») para no reducir los botones táctiles ni llenar la pantalla. Las etiquetas de estado y errores quedan dentro del área visible al foco.
 - No se depende de hover ni de pulsación larga. Campos y botones ocupan el ancho disponible y las etiquetas van siempre visibles encima del campo.
 
@@ -96,7 +96,7 @@ Con `prefers-reduced-motion: reduce` activo:
 
 - Margen seguro del 5 %: 96 px a izquierda y derecha y 54 px arriba y abajo, para un área útil de 1728×972 px. Nada esencial entra en la zona de overscan.
 - La composición se centra y no depende de que alguien toque la pantalla: sin botones de dirección, sin voto, sin aportes y sin formularios de creación. El texto secundario no baja de 24 px; los nombres de candidatos, las posiciones y los aciertos no bajan de 26–30 px.
-- En 1920×1080 caben los 20 candidatos en una rejilla de 5 columnas por 4 filas, el lobby de 20 personas en 4 columnas por 5 filas y la clasificación final de 20 filas en dos columnas de 10, sin recortar ni desplazar. Las preguntas largas reducen el número de líneas disponibles de la rejilla, no el tamaño mínimo de los nombres.
+- En 1920×1080 caben los 20 candidatos en una rejilla de 5 columnas por 4 filas, el lobby de 20 personas en 4 columnas por 5 filas y la clasificación final de 20 filas en dos columnas de 10, sin recortar ni desplazar. Las preguntas largas reducen el número de líneas disponibles de la rejilla, no el tamaño mínimo de los nombres. En la sesión observadora se compacta la cabecera: se omiten la marca y la descripción de rol, los avisos de solo lectura y pausa ocupan una línea, la invitación es una banda superior con QR de 160 px y PIN de 112 px, los candidatos pasivos son tarjetas horizontales en 5×4 y la clasificación final usa filas de 56 px con avatares de 40 px en dos columnas de 10. Así las cinco fases de la revisión visual (lobby, votación, pausa, podio y clasificación) caben en 1920×1080 con 20 participantes y una pregunta de hasta 200 caracteres sin desplazamiento vertical.
 - La pantalla de la TV no muestra controles de anfitrión en ninguna fase. El botón «Iniciar partida», los controles de pausa o cierre, los formularios de creación y el compositor de preguntas no forman parte del DOM de la sesión observadora.
 
 ### Preguntas protagonistas sin imponer tono

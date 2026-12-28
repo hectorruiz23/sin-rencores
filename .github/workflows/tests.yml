@@ -24,6 +24,13 @@ jobs:
       - run: cd web && npx playwright install --with-deps chromium
       - if: github.event_name == 'pull_request' || hashFiles('go.mod') != ''
         run: make verify && make scenario
+      - name: Subir capturas de revisión visual
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-revision-visual
+          path: build/capturas/entrega/
+          if-no-files-found: warn
       - if: github.event_name == 'pull_request' || hashFiles('go.mod') != ''
         run: make contenedor
   container:
