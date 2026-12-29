@@ -754,6 +754,13 @@ func main() {
 	exigir(podio[0].Nombre == "Héctor" && podio[0].Porcentaje == 50 &&
 		podio[1].Nombre == "Carlos" && podio[1].Porcentaje == 25 &&
 		podio[2].Nombre == "María" && podio[2].Porcentaje == 25, "podio inesperado: %+v", podio)
+	// Con el 50 % de apoyo solo una pulla cambia el aspecto inicial del líder.
+	aspectoHector := dominio.AspectoFeliz
+	if podio[0].Reaccion == dominio.ReaccionPalazo {
+		aspectoHector = dominio.AspectoTirita
+	}
+	exigir(podio[0].Aspecto == aspectoHector, "aspecto inesperado del líder: %+v", podio[0])
+	exigir(podio[1].Reaccion == dominio.ReaccionNinguna && podio[2].Reaccion == dominio.ReaccionNinguna, "reacción fuera del liderazgo")
 	for _, c := range []*clienteWS{wsHostA, wsCarlosA, wsMariaA, wsPabloA, wsObsA} {
 		var snap *dominio.Snapshot
 		if c == wsHostA {
@@ -790,7 +797,7 @@ func main() {
 	esperadaA := []dominio.ClasificacionSnapshot{
 		{Posicion: 1, Nombre: "Carlos", Avatar: "gato", Aspecto: dominio.AspectoFeliz, Aciertos: 1},
 		{Posicion: 1, Nombre: "María", Avatar: "lechuza", Aspecto: dominio.AspectoFeliz, Aciertos: 1},
-		{Posicion: 3, Nombre: "Héctor", Avatar: "zorro", Aspecto: dominio.AspectoFeliz, Aciertos: 0},
+		{Posicion: 3, Nombre: "Héctor", Avatar: "zorro", Aspecto: aspectoHector, Aciertos: 0},
 		{Posicion: 3, Nombre: "Pablo", Avatar: "oso", Aspecto: dominio.AspectoFeliz, Aciertos: 0},
 	}
 	exigir(clasificacionIgual(finalHost.Clasificacion, esperadaA),
