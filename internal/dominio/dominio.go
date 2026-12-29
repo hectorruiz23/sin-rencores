@@ -45,7 +45,7 @@ const (
 )
 
 // Tono es el tono interno opcional de una pregunta. Las preguntas sin tono,
-// las aportadas por usuarios y las del catálogo se tratan como neutras. El
+// incluidas las aportadas por usuarios, se tratan como neutras. El
 // tono nunca se muestra ni se expone en snapshots o logs.
 type Tono string
 
@@ -106,11 +106,9 @@ func aspectoDesdeEgo(ego int) Aspecto {
 }
 
 // PreguntaConTono declara una pregunta base con su tono interno opcional.
-// Solo debe usarse en pruebas y demos locales; el catálogo y los aportes no
-// llevan tono y se tratan como neutros.
 type PreguntaConTono struct {
-	Texto string
-	Tono  Tono
+	Texto string `json:"texto"`
+	Tono  Tono   `json:"tono"`
 }
 
 //go:embed catalogo_preguntas.json
@@ -119,25 +117,31 @@ var catalogoPreguntasJSON []byte
 var catalogoBase = cargarCatalogoEmbebido()
 
 type archivoCatalogo struct {
-	Version   int      `json:"version"`
-	Preguntas []string `json:"preguntas"`
+	Version   int               `json:"version"`
+	Preguntas []PreguntaConTono `json:"preguntas"`
 }
 
-func cargarCatalogoEmbebido() []string {
+func cargarCatalogoEmbebido() []preguntaBase {
 	dec := json.NewDecoder(bytes.NewReader(catalogoPreguntasJSON))
 	dec.DisallowUnknownFields()
 	var archivo archivoCatalogo
 	if err := dec.Decode(&archivo); err != nil {
 		panic(fmt.Sprintf("dominio: catálogo embebido inválido: %v", err))
 	}
-	if archivo.Version != 1 {
+	if archivo.Version != 2 {
 		panic(fmt.Sprintf("dominio: versión de catálogo embebido no soportada: %d", archivo.Version))
 	}
 	if len(archivo.Preguntas) < 12 {
 		panic("dominio: el catálogo embebido necesita al menos 12 preguntas")
 	}
 	vistas := make(map[string]bool, len(archivo.Preguntas))
-	for _, pregunta := range archivo.Preguntas {
+	base := make([]preguntaBase, 0, len(archivo.Preguntas))
+	for i, entrada := range archivo.Preguntas {
+		tono, valido := normalizarTono(entrada.Tono)
+		if !valido {
+			panic(fmt.Sprintf("dominio: tono inválido en pregunta de catálogo %d", i+1))
+		}
+		pregunta := entrada.Texto
 		normalizada, ok := normalizarPregunta(pregunta)
 		if !ok || normalizada != pregunta {
 			panic(fmt.Sprintf("dominio: pregunta de catálogo inválida o sin normalizar: %q", pregunta))
@@ -147,13 +151,18 @@ func cargarCatalogoEmbebido() []string {
 			panic(fmt.Sprintf("dominio: pregunta de catálogo duplicada: %q", pregunta))
 		}
 		vistas[clave] = true
+		base = append(base, preguntaBase{texto: pregunta, tono: tono})
 	}
-	return append([]string(nil), archivo.Preguntas...)
+	return base
 }
 
 // Catalogo devuelve una copia del catálogo base embebido en su orden original.
 func Catalogo() []string {
-	return append([]string(nil), catalogoBase...)
+	textos := make([]string, len(catalogoBase))
+	for i, pregunta := range catalogoBase {
+		textos[i] = pregunta.texto
+	}
+	return textos
 }
 
 // TemporizadorPorDefecto devuelve una copia del temporizador que aplica la
@@ -649,7 +658,7 @@ func construirPreguntasBase(cfg Configuracion) ([]preguntaBase, *ErrorDominio) {
 		if hayPropias {
 			return nil, nuevoError(CodigoEntradaInvalida)
 		}
-		return preguntasBaseNeutras(catalogoBarajado(cfg.Aleatorio)), nil
+		return catalogoBarajado(cfg.Aleatorio), nil
 	case FuentePropias:
 		if !hayPropias {
 			return nil, nuevoError(CodigoEntradaInvalida)
@@ -661,19 +670,11 @@ func construirPreguntasBase(cfg Configuracion) ([]preguntaBase, *ErrorDominio) {
 		}
 		base := make([]preguntaBase, 0, len(propias)+len(catalogoBase))
 		base = append(base, propias...)
-		base = append(base, preguntasBaseNeutras(catalogoBarajado(cfg.Aleatorio))...)
+		base = append(base, catalogoBarajado(cfg.Aleatorio)...)
 		return base, nil
 	default:
 		return nil, nuevoError(CodigoEntradaInvalida)
 	}
-}
-
-func preguntasBaseNeutras(textos []string) []preguntaBase {
-	resultado := make([]preguntaBase, 0, len(textos))
-	for _, texto := range textos {
-		resultado = append(resultado, preguntaBase{texto: texto, tono: TonoNeutra})
-	}
-	return resultado
 }
 
 func resolverListaPropia(cfg Configuracion) ([]preguntaBase, bool, *ErrorDominio) {
@@ -752,11 +753,11 @@ func normalizarTono(tono Tono) (Tono, bool) {
 	}
 }
 
-func catalogoBarajado(aleatorio GeneradorAleatorio) []string {
+func catalogoBarajado(aleatorio GeneradorAleatorio) []preguntaBase {
 	if aleatorio == nil {
 		aleatorio = aleatorioGlobal{}
 	}
-	preguntas := Catalogo()
+	preguntas := append([]preguntaBase(nil), catalogoBase...)
 	for i := len(preguntas) - 1; i > 0; i-- {
 		j := aleatorio.Intn(i + 1)
 		if j < 0 || j > i {

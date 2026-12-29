@@ -76,24 +76,7 @@ func votarTodosEgo(t *testing.T, e Estado, reloj *relojFalso, candidatoID string
 }
 
 func TestTonoOpcionalNeutralPorDefectoYValidacion(t *testing.T) {
-	t.Run("catálogo, listas y preguntas sin tono son neutras", func(t *testing.T) {
-		catalogoSala, err := NuevaSala(Configuracion{
-			PIN:       "K7M2QX",
-			Modalidad: ModalidadAnfitrionDirector,
-			Fuente:    FuenteCatalogo,
-		})
-		if err != nil {
-			t.Fatalf("NuevaSala catálogo: %+v", err)
-		}
-		if len(catalogoSala.tonosBase) != len(Catalogo()) {
-			t.Fatalf("tonos del catálogo = %d, esperaba %d", len(catalogoSala.tonosBase), len(Catalogo()))
-		}
-		for i, tono := range catalogoSala.tonosBase {
-			if tono != TonoNeutra {
-				t.Errorf("tono de catálogo[%d] = %q, esperaba %q", i, tono, TonoNeutra)
-			}
-		}
-
+	t.Run("listas y preguntas sin tono son neutras", func(t *testing.T) {
 		listaLineas, err := NuevaSala(Configuracion{
 			PIN:              "K7M2QX",
 			Modalidad:        ModalidadAnfitrionDirector,
@@ -743,5 +726,54 @@ func TestProyeccionNoExponeEgoNiTono(t *testing.T) {
 				t.Errorf("el snapshot expone %q: %s", prohibido, snapJSON)
 			}
 		}
+	}
+}
+
+func TestIntegracionTonosCatalogo(t *testing.T) {
+	tonos := make(map[string]Tono)
+	totales := make(map[Tono]int)
+	for _, p := range catalogoBase {
+		tonos[p.texto] = p.tono
+		totales[p.tono]++
+	}
+	if !reflect.DeepEqual(totales, map[Tono]int{TonoPulla: 72, TonoCarino: 39, TonoNeutra: 20}) {
+		t.Fatalf("reparto de tonos inesperado: %v", totales)
+	}
+	for _, fuente := range []FuentePreguntas{FuenteCatalogo, FuenteMezcla} {
+		t.Run(string(fuente), func(t *testing.T) {
+			cfg := Configuracion{
+				PIN:       "K7M2QX",
+				Modalidad: ModalidadAnfitrionJugador,
+				Anfitrion: &Perfil{Nombre: "Héctor", Avatar: "zorro"},
+				Fuente:    fuente,
+				Aleatorio: &aleatorioPrueba{fn: func(int) int { return 0 }},
+			}
+			if fuente == FuenteMezcla {
+				// Una pulla copiada por el anfitrión debe ser neutra.
+				cfg.PreguntasPropias = "¿Quién es más probable que diga «voy saliendo» y todavía esté en la ducha?"
+				if tonos[cfg.PreguntasPropias] != TonoPulla {
+					t.Fatal("se esperaba una pulla en el catálogo")
+				}
+			}
+			e := completarJugadores(t, crearSalaConConfig(t, cfg), 3)
+			reloj := nuevoRelojFalso()
+			e = aplicarOK(t, e, ComandoIniciarPartida, e.AnfitrionSesionID, "").Estado
+			reacciones := map[Tono]Reaccion{TonoPulla: ReaccionPalazo, TonoCarino: ReaccionCuracion, TonoNeutra: ReaccionNinguna}
+			for i := 0; ; i++ {
+				pregunta := e.Ronda.Pregunta
+				tono := tonos[pregunta]
+				if i == 0 && fuente == FuenteMezcla {
+					tono = TonoNeutra
+				}
+				e = votarTodosEgo(t, e, reloj, e.Jugadores[0].ID)
+				if e.Resultado.reaccion != reacciones[tono] {
+					t.Fatalf("%s: reacción %q, esperaba %q", pregunta, e.Resultado.reaccion, reacciones[tono])
+				}
+				if len(e.colaBase) == 0 {
+					break
+				}
+				e = aplicarOK(t, e, ComandoSiguiente, e.AnfitrionSesionID, "").Estado
+			}
+		})
 	}
 }
